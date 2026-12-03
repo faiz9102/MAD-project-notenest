@@ -9,6 +9,7 @@ import '../../logic/directory/directory_state.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_event.dart';
 import '../../logic/saved/saved_state.dart';
+import '../widgets/category_filter_bar.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/note_card.dart';
 import 'note_detail_screen.dart';
@@ -72,8 +73,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       body: BlocBuilder<DirectoryBloc, DirectoryState>(
         builder: (context, dirState) {
           final isSearching = dirState.searchQuery.isNotEmpty;
-          final displayedNotes =
-              isSearching ? dirState.searchResults : dirState.recentNotes;
+          final displayedNotes = isSearching
+              ? dirState.filteredSearchResults
+              : dirState.filteredRecentNotes;
 
           return BlocBuilder<SavedBloc, SavedState>(
             builder: (context, savedState) {
@@ -204,7 +206,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
+                        padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
                         child: Text(
                           isSearching
                               ? 'Search Results (${displayedNotes.length})'
@@ -212,6 +214,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
+                        ),
+                      ),
+                    ),
+
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: CategoryFilterBar(
+                          selectedCategory: dirState.activeCategoryFilter,
+                          onSelected: (category) => context
+                              .read<DirectoryBloc>()
+                              .add(FilterByCategory(category)),
                         ),
                       ),
                     ),

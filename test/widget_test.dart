@@ -37,11 +37,22 @@ void main() {
     await tester.pumpWidget(NoteNestApp(noteRepository: repository));
     await tester.pumpAndSettle();
 
-    // Verify Explore tab is shown initially
+    // Verify Explore tab is shown initially with category filter chips
     expect(find.text('Explore'), findsOneWidget);
     expect(find.text('Directory'), findsOneWidget);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('Discover Academic Notes'), findsOneWidget);
+    expect(find.text('Notes'), findsOneWidget);
+    expect(find.text('Past Papers'), findsOneWidget);
+
+    // Filter by Past Papers in Explore
+    await tester.tap(find.text('Past Papers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Past Paper'), findsWidgets);
+
+    // Reset filter back to All
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
 
     // Navigate to Directory tab
     await tester.tap(find.text('Directory'));

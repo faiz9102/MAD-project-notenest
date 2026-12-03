@@ -112,5 +112,34 @@ void main() {
         expect(bloc.state.searchResults, isEmpty);
       },
     );
+
+    blocTest<DirectoryBloc, DirectoryState>(
+      'FilterByCategory filters course notes and recent notes by Notes / Past Papers',
+      build: () => DirectoryBloc(noteRepository: repository),
+      act: (bloc) async {
+        bloc.add(const LoadDirectoryHome());
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        final courses =
+            await repository.getCoursesBySemester(bloc.state.semesters.first.id);
+        bloc.add(SelectCourse(courses.first));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        bloc.add(const FilterByCategory(NoteCategory.pastPaper));
+      },
+      wait: const Duration(milliseconds: 50),
+      verify: (bloc) {
+        expect(bloc.state.activeCategoryFilter, NoteCategory.pastPaper);
+        expect(bloc.state.filteredNotes, isNotEmpty);
+        expect(
+          bloc.state.filteredNotes
+              .every((n) => n.category == NoteCategory.pastPaper),
+          isTrue,
+        );
+        expect(
+          bloc.state.filteredRecentNotes
+              .every((n) => n.category == NoteCategory.pastPaper),
+          isTrue,
+        );
+      },
+    );
   });
 }

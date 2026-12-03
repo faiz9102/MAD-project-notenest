@@ -14,6 +14,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
     on<NavigateBackInDirectory>(_onNavigateBack);
     on<ResetDirectoryToRoot>(_onResetToRoot);
     on<FilterByFileType>(_onFilterByFileType);
+    on<FilterByCategory>(_onFilterByCategory);
     on<SearchNotes>(_onSearchNotes);
   }
 
@@ -53,6 +54,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
         selectedSemester: event.semester,
         clearSelectedCourse: true,
         clearFileTypeFilter: true,
+        clearCategoryFilter: true,
         notes: const [],
         isLoading: true,
         clearError: true,
@@ -80,6 +82,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
       state.copyWith(
         selectedCourse: event.course,
         clearFileTypeFilter: true,
+        clearCategoryFilter: true,
         isLoading: true,
         clearError: true,
       ),
@@ -106,6 +109,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
         state.copyWith(
           clearSelectedCourse: true,
           clearFileTypeFilter: true,
+        clearCategoryFilter: true,
           notes: const [],
         ),
       );
@@ -115,6 +119,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
           clearSelectedSemester: true,
           clearSelectedCourse: true,
           clearFileTypeFilter: true,
+        clearCategoryFilter: true,
           courses: const [],
           notes: const [],
         ),
@@ -131,6 +136,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
         clearSelectedSemester: true,
         clearSelectedCourse: true,
         clearFileTypeFilter: true,
+        clearCategoryFilter: true,
         courses: const [],
         notes: const [],
       ),
@@ -145,6 +151,17 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
       emit(state.copyWith(clearFileTypeFilter: true));
     } else {
       emit(state.copyWith(activeFileTypeFilter: event.fileType));
+    }
+  }
+
+  void _onFilterByCategory(
+    FilterByCategory event,
+    Emitter<DirectoryState> emit,
+  ) {
+    if (event.category == null) {
+      emit(state.copyWith(clearCategoryFilter: true));
+    } else {
+      emit(state.copyWith(activeCategoryFilter: event.category));
     }
   }
 

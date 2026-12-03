@@ -118,6 +118,25 @@ class NoteCard extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        if (note.category == NoteCategory.pastPaper)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.tertiaryContainer
+                                  .withValues(alpha: 0.8),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Past Paper',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
                         if (note.courseCode.isNotEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(

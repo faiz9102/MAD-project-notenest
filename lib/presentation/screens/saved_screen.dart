@@ -5,6 +5,7 @@ import '../../data/models/note_model.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_event.dart';
 import '../../logic/saved/saved_state.dart';
+import '../widgets/category_filter_bar.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/note_card.dart';
 import 'note_detail_screen.dart';
@@ -25,6 +26,7 @@ class SavedScreen extends StatefulWidget {
 class _SavedScreenState extends State<SavedScreen> {
   final TextEditingController _filterController = TextEditingController();
   String _query = '';
+  NoteCategory? _categoryFilter;
 
   @override
   void dispose() {
@@ -34,8 +36,11 @@ class _SavedScreenState extends State<SavedScreen> {
 
   List<NoteModel> _filterNotes(List<NoteModel> notes) {
     final trimmed = _query.trim().toLowerCase();
-    if (trimmed.isEmpty) return notes;
     return notes.where((note) {
+      final matchesCategory =
+          _categoryFilter == null || note.category == _categoryFilter;
+      if (!matchesCategory) return false;
+      if (trimmed.isEmpty) return true;
       return note.title.toLowerCase().contains(trimmed) ||
           note.courseCode.toLowerCase().contains(trimmed) ||
           note.description.toLowerCase().contains(trimmed) ||
@@ -106,12 +111,19 @@ class _SavedScreenState extends State<SavedScreen> {
                   ),
                 ),
               ),
+              CategoryFilterBar(
+                selectedCategory: _categoryFilter,
+                onSelected: (category) =>
+                    setState(() => _categoryFilter = category),
+              ),
               Expanded(
                 child: filteredNotes.isEmpty
                     ? EmptyStateWidget(
                         icon: Icons.search_off_rounded,
                         title: 'No matching saved notes',
-                        subtitle: 'No saved notes match "$_query".',
+                        subtitle: _query.isNotEmpty
+                            ? 'No saved notes match "$_query".'
+                            : 'No saved ${_categoryFilter?.label.toLowerCase() ?? 'items'} found.',
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),

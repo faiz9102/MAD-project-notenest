@@ -10,6 +10,7 @@ import '../../logic/directory/directory_state.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_event.dart';
 import '../../logic/saved/saved_state.dart';
+import '../widgets/category_filter_bar.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/note_card.dart';
 import '../widgets/semester_card.dart';
@@ -394,6 +395,11 @@ class _CourseNotesLevel extends StatelessWidget {
             ],
           ),
         ),
+        CategoryFilterBar(
+          selectedCategory: state.activeCategoryFilter,
+          onSelected: (category) =>
+              context.read<DirectoryBloc>().add(FilterByCategory(category)),
+        ),
         SizedBox(
           height: 48,
           child: ListView(
@@ -429,16 +435,21 @@ class _CourseNotesLevel extends StatelessWidget {
               ? EmptyStateWidget(
                   icon: Icons.description_outlined,
                   title: 'No notes found',
-                  subtitle: state.activeFileTypeFilter != null
-                      ? 'No ${state.activeFileTypeFilter!.label} files in ${course.code}.'
+                  subtitle: state.activeCategoryFilter != null ||
+                          state.activeFileTypeFilter != null
+                      ? 'No matching resources for the selected filters in ${course.code}.'
                       : 'No notes have been uploaded for ${course.code} yet.',
-                  actionLabel: state.activeFileTypeFilter != null
-                      ? 'Show All Types'
+                  actionLabel: state.activeCategoryFilter != null ||
+                          state.activeFileTypeFilter != null
+                      ? 'Clear Filters'
                       : null,
-                  onAction: state.activeFileTypeFilter != null
-                      ? () => context
-                          .read<DirectoryBloc>()
-                          .add(const FilterByFileType(null))
+                  onAction: state.activeCategoryFilter != null ||
+                          state.activeFileTypeFilter != null
+                      ? () {
+                          final bloc = context.read<DirectoryBloc>();
+                          bloc.add(const FilterByCategory(null));
+                          bloc.add(const FilterByFileType(null));
+                        }
                       : null,
                 )
               : BlocBuilder<SavedBloc, SavedState>(

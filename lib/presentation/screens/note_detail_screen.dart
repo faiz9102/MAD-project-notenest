@@ -102,6 +102,22 @@ class NoteDetailScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (note.category == NoteCategory.pastPaper)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Past Paper',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
               if (note.courseCode.isNotEmpty)
                 Container(
                   padding:

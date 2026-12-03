@@ -14,6 +14,7 @@ class DirectoryState extends Equatable {
     this.selectedSemester,
     this.selectedCourse,
     this.activeFileTypeFilter,
+    this.activeCategoryFilter,
     this.searchQuery = '',
     this.isLoading = false,
     this.errorMessage,
@@ -27,13 +28,28 @@ class DirectoryState extends Equatable {
   final SemesterModel? selectedSemester;
   final CourseModel? selectedCourse;
   final NoteFileType? activeFileTypeFilter;
+  final NoteCategory? activeCategoryFilter;
   final String searchQuery;
   final bool isLoading;
   final String? errorMessage;
 
   List<NoteModel> get filteredNotes {
-    if (activeFileTypeFilter == null) return notes;
-    return notes.where((n) => n.fileType == activeFileTypeFilter).toList();
+    return notes.where((n) {
+      final matchesType =
+          activeFileTypeFilter == null || n.fileType == activeFileTypeFilter;
+      final matchesCategory =
+          activeCategoryFilter == null || n.category == activeCategoryFilter;
+      return matchesType && matchesCategory;
+    }).toList();
+  }
+
+  List<NoteModel> get filteredRecentNotes => _applyCategory(recentNotes);
+
+  List<NoteModel> get filteredSearchResults => _applyCategory(searchResults);
+
+  List<NoteModel> _applyCategory(List<NoteModel> source) {
+    if (activeCategoryFilter == null) return source;
+    return source.where((n) => n.category == activeCategoryFilter).toList();
   }
 
   DirectoryState copyWith({
@@ -48,6 +64,8 @@ class DirectoryState extends Equatable {
     bool clearSelectedCourse = false,
     NoteFileType? activeFileTypeFilter,
     bool clearFileTypeFilter = false,
+    NoteCategory? activeCategoryFilter,
+    bool clearCategoryFilter = false,
     String? searchQuery,
     bool? isLoading,
     String? errorMessage,
@@ -67,6 +85,9 @@ class DirectoryState extends Equatable {
       activeFileTypeFilter: clearFileTypeFilter
           ? null
           : (activeFileTypeFilter ?? this.activeFileTypeFilter),
+      activeCategoryFilter: clearCategoryFilter
+          ? null
+          : (activeCategoryFilter ?? this.activeCategoryFilter),
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -83,6 +104,7 @@ class DirectoryState extends Equatable {
         selectedSemester,
         selectedCourse,
         activeFileTypeFilter,
+        activeCategoryFilter,
         searchQuery,
         isLoading,
         errorMessage,

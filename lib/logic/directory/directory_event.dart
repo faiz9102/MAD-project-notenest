@@ -50,6 +50,15 @@ class FilterByFileType extends DirectoryEvent {
   List<Object?> get props => [fileType];
 }
 
+class FilterByCategory extends DirectoryEvent {
+  const FilterByCategory(this.category);
+
+  final NoteCategory? category;
+
+  @override
+  List<Object?> get props => [category];
+}
+
 class SearchNotes extends DirectoryEvent {
   const SearchNotes(this.query);
 

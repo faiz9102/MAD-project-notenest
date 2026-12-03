@@ -30,7 +30,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         code: 'CS101',
         name: 'Introduction to Computing',
         department: 'Computer Science',
-        noteCount: 2,
+        noteCount: 3,
       ),
       const CourseModel(
         id: 'c_mt101',
@@ -64,7 +64,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         code: 'CS201',
         name: 'Data Structures & Algorithms',
         department: 'Computer Science',
-        noteCount: 2,
+        noteCount: 3,
       ),
       const CourseModel(
         id: 'c_cs203',
@@ -98,7 +98,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         code: 'SE301',
         name: 'Software Engineering',
         department: 'Software Engineering',
-        noteCount: 1,
+        noteCount: 2,
       ),
       const CourseModel(
         id: 'c_cs305',
@@ -124,7 +124,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         code: 'AI401',
         name: 'Machine Learning Fundamentals',
         department: 'Artificial Intelligence',
-        noteCount: 1,
+        noteCount: 2,
       ),
       // Semester 8
       const CourseModel(
@@ -545,6 +545,84 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
             '2. Literature Review\n'
             '3. System Architecture & Methodology\n'
             '4. Implementation & Evaluation',
+      ),
+      NoteModel(
+        id: 'n_pp_cs101',
+        courseId: 'c_cs101',
+        semesterId: 'sem_1',
+        courseCode: 'CS101',
+        title: 'CS101 Fall 2025 Final Exam Paper',
+        description:
+            'Official Fall 2025 final exam covering number systems, Boolean algebra, and basic algorithms.',
+        fileName: 'CS101_Final_Fall2025.pdf',
+        fileType: NoteFileType.pdf,
+        category: NoteCategory.pastPaper,
+        fileSizeLabel: '1.1 MB',
+        authorName: 'Exam Archive',
+        uploadedAt: DateTime(2026, 11, 28),
+        previewContent:
+            '# CS101 Final Exam (Fall 2025)\n\n'
+            'Q1 (15 pts): Convert (110101.101)2 to decimal and hexadecimal.\n'
+            'Q2 (20 pts): Simplify F(A,B,C) = A\'BC + AB\'C + ABC using Boolean identities.\n'
+            'Q3 (25 pts): Write pseudocode to find the second largest element in an array.',
+      ),
+      NoteModel(
+        id: 'n_pp_cs201',
+        courseId: 'c_cs201',
+        semesterId: 'sem_3',
+        courseCode: 'CS201',
+        title: 'CS201 Spring 2025 Midterm Paper',
+        description:
+            'Midterm past paper with questions on linked lists, stacks, queues, and asymptotic complexity.',
+        fileName: 'CS201_Midterm_Spring2025.pdf',
+        fileType: NoteFileType.pdf,
+        category: NoteCategory.pastPaper,
+        fileSizeLabel: '980 KB',
+        authorName: 'Exam Archive',
+        uploadedAt: DateTime(2026, 11, 26),
+        previewContent:
+            '# CS201 Midterm Exam (Spring 2025)\n\n'
+            'Q1 (15 pts): Derive the tightest Big-O bound for T(n) = 2T(n/2) + n log n.\n'
+            'Q2 (20 pts): Reverse a singly linked list in-place in O(n) time and O(1) space.\n'
+            'Q3 (15 pts): Evaluate postfix expression: 5 3 2 * + 9 -.',
+      ),
+      NoteModel(
+        id: 'n_pp_se301',
+        courseId: 'c_se301',
+        semesterId: 'sem_5',
+        courseCode: 'SE301',
+        title: 'SE301 Fall 2025 Final Paper + Solution',
+        description:
+            'Past final exam on SDLC models, UML sequence diagrams, and black-box testing.',
+        fileName: 'SE301_Final_Fall2025.pdf',
+        fileType: NoteFileType.pdf,
+        category: NoteCategory.pastPaper,
+        fileSizeLabel: '1.6 MB',
+        authorName: 'Exam Archive',
+        uploadedAt: DateTime(2026, 11, 24),
+        previewContent:
+            '# SE301 Final Exam (Fall 2025)\n\n'
+            'Q1 (20 pts): Compare Agile Scrum and Waterfall for safety-critical medical software.\n'
+            'Q2 (25 pts): Design equivalence classes and boundary values for a course registration form.',
+      ),
+      NoteModel(
+        id: 'n_pp_ai401',
+        courseId: 'c_ai401',
+        semesterId: 'sem_7',
+        courseCode: 'AI401',
+        title: 'AI401 Spring 2025 Final Exam Paper',
+        description:
+            'Final exam covering gradient descent, SVM margins, bias-variance tradeoff, and k-means.',
+        fileName: 'AI401_Final_Spring2025.pdf',
+        fileType: NoteFileType.pdf,
+        category: NoteCategory.pastPaper,
+        fileSizeLabel: '1.3 MB',
+        authorName: 'Exam Archive',
+        uploadedAt: DateTime(2026, 11, 29),
+        previewContent:
+            '# AI401 Final Exam (Spring 2025)\n\n'
+            'Q1 (20 pts): Explain L1 vs L2 regularization and their effect on feature sparsity.\n'
+            'Q2 (25 pts): Compute one iteration of k-means (k=2) on the given 2D dataset.',
       ),
     ];
   }
