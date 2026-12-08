@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_motion.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../data/models/course_model.dart';
 import '../../data/models/note_model.dart';
 import '../../data/models/semester_model.dart';
@@ -14,11 +17,25 @@ import '../widgets/category_filter_bar.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/note_card.dart';
 import '../widgets/semester_card.dart';
+import '../widgets/common/backdrop_image.dart';
 import 'note_detail_screen.dart';
 
 /// Directory tab: 3-level drill-down (Semesters -> Courses -> Notes).
-class DirectoryScreen extends StatelessWidget {
+class DirectoryScreen extends StatefulWidget {
   const DirectoryScreen({super.key});
+
+  @override
+  State<DirectoryScreen> createState() => _DirectoryScreenState();
+}
+
+class _DirectoryScreenState extends State<DirectoryScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,30 +47,71 @@ class DirectoryScreen extends StatelessWidget {
           canPop: !canNavigateUp,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop && canNavigateUp) {
-              context
-                  .read<DirectoryBloc>()
-                  .add(const NavigateBackInDirectory());
+              context.read<DirectoryBloc>().add(
+                const NavigateBackInDirectory(),
+              );
             }
           },
           child: Scaffold(
             appBar: AppBar(
+              toolbarHeight: 116,
               leading: canNavigateUp
                   ? IconButton(
                       tooltip: 'Back',
                       icon: const Icon(Icons.arrow_back_rounded),
-                      onPressed: () => context
-                          .read<DirectoryBloc>()
-                          .add(const NavigateBackInDirectory()),
+                      onPressed: () => context.read<DirectoryBloc>().add(
+                        const NavigateBackInDirectory(),
+                      ),
                     )
                   : null,
-              title: Text(_appBarTitle(state)),
+              foregroundColor: AppColors.textPrimary,
+              title: Text(
+                _appBarTitle(state),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: AppColors.textPrimary),
+              ),
+              flexibleSpace: const BackdropImage(
+                assetPath: 'assets/images/section_bg_2.jpg',
+                overlay: AppColors.heroOverlay,
+                scrimOpacity: 0.58,
+              ),
             ),
             body: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) =>
+                        context.read<DirectoryBloc>().add(SearchNotes(value)),
+                    decoration: InputDecoration(
+                      hintText: 'Search notes, courses, authors...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                context.read<DirectoryBloc>().add(
+                                  const SearchNotes(''),
+                                );
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                  ),
+                ),
                 if (canNavigateUp) _BreadcrumbBar(state: state),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
+                    duration: AppMotion.normal,
                     child: _buildLevelContent(context, state),
                   ),
                 ),
@@ -92,6 +150,44 @@ class DirectoryScreen extends StatelessWidget {
         actionLabel: 'Reload',
         onAction: () =>
             context.read<DirectoryBloc>().add(const LoadDirectoryHome()),
+      );
+    }
+
+    if (state.searchQuery.isNotEmpty) {
+      return BlocBuilder<SavedBloc, SavedState>(
+        builder: (context, savedState) {
+          final savedIds = savedState is SavedLoaded
+              ? savedState.savedIds
+              : const <String>{};
+          final notes = state.filteredSearchResults;
+          if (notes.isEmpty) {
+            return const EmptyStateWidget(
+              icon: Icons.search_off_rounded,
+              title: 'No matching resources',
+              subtitle: 'Try a different title, course code, or author.',
+            );
+          }
+          return ListView.separated(
+            key: const ValueKey('search-results'),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            itemCount: notes.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final note = notes[index];
+              return NoteCard(
+                note: note,
+                isSaved: savedIds.contains(note.id),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NoteDetailScreen(note: note),
+                  ),
+                ),
+                onToggleSave: () =>
+                    context.read<SavedBloc>().add(ToggleSaveNote(note)),
+              );
+            },
+          );
+        },
       );
     }
 
@@ -148,10 +244,10 @@ class _BreadcrumbBar extends StatelessWidget {
         child: Row(
           children: [
             InkWell(
-              borderRadius: BorderRadius.circular(6),
-              onTap: () => context
-                  .read<DirectoryBloc>()
-                  .add(const ResetDirectoryToRoot()),
+              borderRadius: BorderRadius.circular(AppSpacing.tightRadius),
+              onTap: () => context.read<DirectoryBloc>().add(
+                const ResetDirectoryToRoot(),
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Row(
@@ -181,23 +277,26 @@ class _BreadcrumbBar extends StatelessWidget {
                 color: colorScheme.onSurfaceVariant,
               ),
               InkWell(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(AppSpacing.tightRadius),
                 onTap: course != null
-                    ? () => context
-                        .read<DirectoryBloc>()
-                        .add(const NavigateBackInDirectory())
+                    ? () => context.read<DirectoryBloc>().add(
+                        const NavigateBackInDirectory(),
+                      )
                     : null,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   child: Text(
                     semester.displayLabel,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: course != null
                           ? colorScheme.primary
                           : colorScheme.onSurface,
-                      fontWeight:
-                          course != null ? FontWeight.w600 : FontWeight.w700,
+                      fontWeight: course != null
+                          ? FontWeight.w600
+                          : FontWeight.w700,
                     ),
                   ),
                 ),
@@ -228,10 +327,7 @@ class _BreadcrumbBar extends StatelessWidget {
 }
 
 class _SemestersLevel extends StatelessWidget {
-  const _SemestersLevel({
-    super.key,
-    required this.semesters,
-  });
+  const _SemestersLevel({super.key, required this.semesters});
 
   final List<SemesterModel> semesters;
 
@@ -311,7 +407,9 @@ class _CoursesLevel extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.chipRadius,
+                      ),
                     ),
                     child: Text(
                       course.code,
@@ -357,10 +455,7 @@ class _CoursesLevel extends StatelessWidget {
 }
 
 class _CourseNotesLevel extends StatelessWidget {
-  const _CourseNotesLevel({
-    super.key,
-    required this.state,
-  });
+  const _CourseNotesLevel({super.key, required this.state});
 
   final DirectoryState state;
 
@@ -411,9 +506,9 @@ class _CourseNotesLevel extends StatelessWidget {
                 child: ChoiceChip(
                   label: const Text('All'),
                   selected: state.activeFileTypeFilter == null,
-                  onSelected: (_) => context
-                      .read<DirectoryBloc>()
-                      .add(const FilterByFileType(null)),
+                  onSelected: (_) => context.read<DirectoryBloc>().add(
+                    const FilterByFileType(null),
+                  ),
                 ),
               ),
               for (final type in NoteFileType.values)
@@ -422,9 +517,9 @@ class _CourseNotesLevel extends StatelessWidget {
                   child: ChoiceChip(
                     label: Text(type.label),
                     selected: state.activeFileTypeFilter == type,
-                    onSelected: (_) => context
-                        .read<DirectoryBloc>()
-                        .add(FilterByFileType(type)),
+                    onSelected: (_) => context.read<DirectoryBloc>().add(
+                      FilterByFileType(type),
+                    ),
                   ),
                 ),
             ],
@@ -435,15 +530,18 @@ class _CourseNotesLevel extends StatelessWidget {
               ? EmptyStateWidget(
                   icon: Icons.description_outlined,
                   title: 'No notes found',
-                  subtitle: state.activeCategoryFilter != null ||
+                  subtitle:
+                      state.activeCategoryFilter != null ||
                           state.activeFileTypeFilter != null
                       ? 'No matching resources for the selected filters in ${course.code}.'
                       : 'No notes have been uploaded for ${course.code} yet.',
-                  actionLabel: state.activeCategoryFilter != null ||
+                  actionLabel:
+                      state.activeCategoryFilter != null ||
                           state.activeFileTypeFilter != null
                       ? 'Clear Filters'
                       : null,
-                  onAction: state.activeCategoryFilter != null ||
+                  onAction:
+                      state.activeCategoryFilter != null ||
                           state.activeFileTypeFilter != null
                       ? () {
                           final bloc = context.read<DirectoryBloc>();
@@ -474,9 +572,9 @@ class _CourseNotesLevel extends StatelessWidget {
                               ),
                             );
                           },
-                          onToggleSave: () => context
-                              .read<SavedBloc>()
-                              .add(ToggleSaveNote(note)),
+                          onToggleSave: () => context.read<SavedBloc>().add(
+                            ToggleSaveNote(note),
+                          ),
                         );
                       },
                     );

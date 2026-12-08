@@ -2,314 +2,293 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_spacing.dart';
 import '../../data/models/note_model.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_event.dart';
 import '../../logic/saved/saved_state.dart';
 import '../widgets/note_card.dart';
+import '../widgets/common/backdrop_image.dart';
 
-/// Displays full metadata, in-app document preview, bookmark toggle, and download action.
 class NoteDetailScreen extends StatelessWidget {
-  const NoteDetailScreen({
-    super.key,
-    required this.note,
-  });
+  const NoteDetailScreen({super.key, required this.note});
 
   final NoteModel note;
-
-  String _formatSemesterLabel(String semesterId) {
-    final match = RegExp(r'sem_(\d+)').firstMatch(semesterId);
-    if (match != null) {
-      return 'Semester ${match.group(1)}';
-    }
-    return semesterId;
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final badgeColor = fileTypeColor(note.fileType);
-    final formattedDate = DateFormat.yMMMd().format(note.uploadedAt);
+    final savedState = context.watch<SavedBloc>().state;
+    final isSaved = savedState is SavedLoaded && savedState.isSaved(note.id);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(note.courseCode.isNotEmpty ? note.courseCode : 'Note Details'),
-        actions: [
-          BlocBuilder<SavedBloc, SavedState>(
-            builder: (context, savedState) {
-              final isSaved =
-                  savedState is SavedLoaded && savedState.isSaved(note.id);
-              return IconButton(
-                onPressed: () {
-                  context.read<SavedBloc>().add(ToggleSaveNote(note));
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isSaved
-                              ? 'Removed "${note.title}" from Saved'
-                              : 'Saved "${note.title}" for offline access',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                },
-                tooltip: isSaved ? 'Remove from Saved' : 'Save note',
-                icon: Icon(
-                  isSaved
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  color: isSaved ? colorScheme.primary : null,
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-        children: [
-          // Header tags
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      fileTypeIcon(note.fileType),
-                      size: 16,
-                      color: badgeColor,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      note.fileType.label,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: badgeColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (note.category == NoteCategory.pastPaper)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: colorScheme.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Past Paper',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.onTertiaryContainer,
-                    ),
-                  ),
-                ),
-              if (note.courseCode.isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    note.courseCode,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _formatSemesterLabel(note.semesterId),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Title & description
-          Text(
-            note.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-              height: 1.25,
+      body: CustomScrollView(
+        slivers: [
+          _buildHeroAppBar(context),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xl,
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            note.description,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Metadata card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  _MetadataRow(
-                    icon: Icons.person_outline_rounded,
-                    label: 'Author',
-                    value: note.authorName,
+            sliver: SliverList.list(
+              children: [
+                Text(
+                  note.description.isEmpty
+                      ? 'A resource shared to support your studies.'
+                      : note.description,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.55,
                   ),
-                  const Divider(height: 20),
-                  _MetadataRow(
-                    icon: Icons.insert_drive_file_outlined,
-                    label: 'File Name',
-                    value: note.fileName,
-                  ),
-                  const Divider(height: 20),
-                  _MetadataRow(
-                    icon: Icons.sd_storage_outlined,
-                    label: 'File Size',
-                    value: note.fileSizeLabel,
-                  ),
-                  const Divider(height: 20),
-                  _MetadataRow(
-                    icon: Icons.calendar_today_outlined,
-                    label: 'Uploaded',
-                    value: formattedDate,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-
-          // In-app Document Preview
-          Row(
-            children: [
-              Icon(
-                Icons.preview_rounded,
-                size: 20,
-                color: colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Document Preview',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: SelectableText(
-                note.previewContent.isNotEmpty
-                    ? note.previewContent
-                    : 'Preview not available for this file.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  height: 1.6,
-                  fontFamily: note.fileType == NoteFileType.md
-                      ? 'monospace'
-                      : null,
+                const SizedBox(height: AppSpacing.xl),
+                _DetailSection(
+                  title: 'File information',
+                  icon: Icons.info_outline_rounded,
+                  child: _FileInfo(note: note),
                 ),
-              ),
+                const SizedBox(height: AppSpacing.lg),
+                _DetailSection(
+                  title: 'Document preview',
+                  icon: Icons.preview_rounded,
+                  child: _PreviewCard(note: note),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _DetailSection(
+                  title: 'Ratings & reviews',
+                  icon: Icons.star_outline_rounded,
+                  child: const _NoReviewsCard(),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Card(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.person_outline_rounded,
+                      color: theme.colorScheme.primary,
+                    ),
+                    title: Text(note.authorName),
+                    subtitle: const Text('Shared by a NUML student'),
+                    trailing: const Icon(Icons.verified_outlined),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
       bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: BoxDecoration(
-            color: theme.scaffoldBackgroundColor,
-            border: Border(
-              top: BorderSide(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.45),
-              ),
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                context.read<SavedBloc>().add(ToggleSaveNote(note)),
+            icon: Icon(
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: isSaved ? AppColors.highlight : null,
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: BlocBuilder<SavedBloc, SavedState>(
-                  builder: (context, savedState) {
-                    final isSaved =
-                        savedState is SavedLoaded && savedState.isSaved(note.id);
-                    return OutlinedButton.icon(
-                      onPressed: () {
-                        context.read<SavedBloc>().add(ToggleSaveNote(note));
-                      },
-                      icon: Icon(
-                        isSaved
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                      ),
-                      label: Text(isSaved ? 'Saved' : 'Save'),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Opening ${note.fileName} (${note.fileSizeLabel})...',
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                  },
-                  icon: const Icon(Icons.download_rounded),
-                  label: const Text('Download / Open'),
-                ),
-              ),
-            ],
+            label: Text(isSaved ? 'Saved' : 'Bookmark this resource'),
           ),
         ),
       ),
     );
   }
+
+  SliverAppBar _buildHeroAppBar(BuildContext context) => SliverAppBar(
+    expandedHeight: 330,
+    pinned: true,
+    stretch: true,
+    backgroundColor: AppColors.background,
+    foregroundColor: AppColors.textPrimary,
+    title: Text(note.courseCode.isEmpty ? 'Note details' : note.courseCode),
+    flexibleSpace: FlexibleSpaceBar(
+      background: BackdropImage(
+        assetPath: 'assets/images/section_bg_1.jpg',
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              72,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: _NoteHeroContent(note: note),
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      BlocBuilder<SavedBloc, SavedState>(
+        builder: (context, savedState) {
+          final isSaved =
+              savedState is SavedLoaded && savedState.isSaved(note.id);
+          return IconButton(
+            tooltip: isSaved ? 'Remove bookmark' : 'Bookmark note',
+            onPressed: () =>
+                context.read<SavedBloc>().add(ToggleSaveNote(note)),
+            icon: Icon(
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: isSaved ? AppColors.darkHighlight : AppColors.white,
+            ),
+          );
+        },
+      ),
+    ],
+  );
 }
 
-class _MetadataRow extends StatelessWidget {
-  const _MetadataRow({
+class _NoteHeroContent extends StatelessWidget {
+  const _NoteHeroContent({required this.note});
+
+  final NoteModel note;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Hero(
+        tag: 'note-file-${note.id}',
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: fileTypeColor(note.fileType).withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
+            ),
+            child: Icon(
+              fileTypeIcon(note.fileType),
+              color: fileTypeColor(note.fileType),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      Text(
+        note.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.headlineSmall
+            ?.copyWith(color: AppColors.textPrimary),
+      ),
+      const SizedBox(height: AppSpacing.xs),
+      Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xxs,
+        children: [
+          if (note.courseCode.isNotEmpty) _HeroPill(label: note.courseCode),
+          _HeroPill(label: note.authorName),
+          if (note.category == NoteCategory.pastPaper)
+            _HeroPill(label: 'Past Paper'),
+        ],
+      ),
+    ],
+  );
+}
+
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.xs,
+      vertical: AppSpacing.xxs,
+    ),
+    decoration: BoxDecoration(
+      color: AppColors.white.withValues(alpha: 0.18),
+      borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
+    ),
+    child: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: AppColors.white, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+class _DetailSection extends StatelessWidget {
+  const _DetailSection({
+    required this.title,
+    required this.icon,
+    required this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      child,
+    ],
+  );
+}
+
+class _FileInfo extends StatelessWidget {
+  const _FileInfo({required this.note});
+
+  final NoteModel note;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        children: [
+          _InfoRow(
+            icon: Icons.description_outlined,
+            label: 'File type',
+            value: note.fileType.label,
+          ),
+          const Divider(height: AppSpacing.xl),
+          _InfoRow(
+            icon: Icons.insert_drive_file_outlined,
+            label: 'File name',
+            value: note.fileName,
+          ),
+          const Divider(height: AppSpacing.xl),
+          _InfoRow(
+            icon: Icons.sd_storage_outlined,
+            label: 'File size',
+            value: note.fileSizeLabel,
+          ),
+          const Divider(height: AppSpacing.xl),
+          _InfoRow(
+            icon: Icons.calendar_today_outlined,
+            label: 'Uploaded',
+            value: DateFormat.yMMMd().format(note.uploadedAt),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
     required this.icon,
     required this.label,
     required this.value,
@@ -320,32 +299,79 @@ class _MetadataRow extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
-        const SizedBox(width: 10),
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(
+        icon,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      const SizedBox(width: AppSpacing.xs),
+      Text(
+        label,
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+      const SizedBox(width: AppSpacing.sm),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
+      ),
+    ],
+  );
+}
+
+class _PreviewCard extends StatelessWidget {
+  const _PreviewCard({required this.note});
+
+  final NoteModel note;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+      ),
+      child: SelectableText(
+        note.previewContent.isNotEmpty
+            ? note.previewContent
+            : 'Preview not available for this file.',
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          height: 1.6,
+          fontFamily: note.fileType == NoteFileType.md ? 'monospace' : null,
+        ),
+      ),
+    ),
+  );
+}
+
+class _NoReviewsCard extends StatelessWidget {
+  const _NoReviewsCard();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Row(
+        children: [
+          Icon(Icons.star_outline_rounded, size: 34, color: AppColors.accent),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              'No ratings yet. Be the first to share how this resource helped.',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      ),
+    ),
+  );
 }
