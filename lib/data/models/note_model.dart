@@ -11,17 +11,22 @@ enum NoteFileType {
   final String label;
 
   static NoteFileType fromString(String value) {
-    return NoteFileType.values.firstWhere(
-      (type) => type.name.toLowerCase() == value.toLowerCase(),
-      orElse: () => NoteFileType.pdf,
-    );
+    final lower = value.toLowerCase().replaceAll('.', '');
+    return switch (lower) {
+      'pdf' => NoteFileType.pdf,
+      'ppt' || 'pptx' => NoteFileType.pptx,
+      'doc' || 'docx' => NoteFileType.docx,
+      'md' || 'txt' => NoteFileType.md,
+      _ => NoteFileType.pdf,
+    };
   }
 }
 
-/// Distinguishes regular study notes from past exam papers.
+/// Distinguishes study notes, past exam papers, and lecture slides.
 enum NoteCategory {
   note('Notes'),
-  pastPaper('Past Papers');
+  pastPaper('Past Papers'),
+  slides('Slides');
 
   const NoteCategory(this.label);
   final String label;
@@ -51,6 +56,12 @@ class NoteModel extends Equatable {
     required this.uploadedAt,
     required this.previewContent,
     this.fileUrl = '',
+    this.uploaderId,
+    this.isUserUploaded = false,
+    this.resourceType,
+    this.year,
+    this.department = '',
+    this.subjectName = '',
   });
 
   final String id;
@@ -67,6 +78,12 @@ class NoteModel extends Equatable {
   final DateTime uploadedAt;
   final String previewContent;
   final String fileUrl;
+  final String? uploaderId;
+  final bool isUserUploaded;
+  final String? resourceType;
+  final int? year;
+  final String department;
+  final String subjectName;
 
   factory NoteModel.fromJson(Map<String, dynamic> json) {
     return NoteModel(
@@ -78,13 +95,18 @@ class NoteModel extends Equatable {
       description: json['description'] as String? ?? '',
       fileName: json['file_name'] as String,
       fileType: NoteFileType.fromString(json['file_type'] as String? ?? 'pdf'),
-      category:
-          NoteCategory.fromString(json['category'] as String? ?? 'note'),
+      category: NoteCategory.fromString(json['category'] as String? ?? 'note'),
       fileSizeLabel: json['file_size_label'] as String? ?? '1.0 MB',
       authorName: json['author_name'] as String? ?? 'Faculty',
       uploadedAt: DateTime.parse(json['uploaded_at'] as String),
       previewContent: json['preview_content'] as String? ?? '',
       fileUrl: json['file_url'] as String? ?? '',
+      uploaderId: json['uploader_id'] as String?,
+      isUserUploaded: json['is_user_uploaded'] as bool? ?? false,
+      resourceType: json['resource_type'] as String?,
+      year: (json['year'] as num?)?.toInt(),
+      department: json['department'] as String? ?? '',
+      subjectName: json['subject_name'] as String? ?? '',
     );
   }
 
@@ -104,24 +126,67 @@ class NoteModel extends Equatable {
       'uploaded_at': uploadedAt.toIso8601String(),
       'preview_content': previewContent,
       'file_url': fileUrl,
+      'uploader_id': uploaderId,
+      'is_user_uploaded': isUserUploaded,
+      'resource_type': resourceType,
+      'year': year,
+      'department': department,
+      'subject_name': subjectName,
     };
   }
 
+  NoteModel copyWith({
+    String? title,
+    String? description,
+    NoteCategory? category,
+    String? resourceType,
+    int? year,
+    String? department,
+    String? subjectName,
+  }) => NoteModel(
+    id: id,
+    courseId: courseId,
+    semesterId: semesterId,
+    courseCode: courseCode,
+    title: title ?? this.title,
+    description: description ?? this.description,
+    fileName: fileName,
+    fileType: fileType,
+    category: category ?? this.category,
+    fileSizeLabel: fileSizeLabel,
+    authorName: authorName,
+    uploadedAt: uploadedAt,
+    previewContent: previewContent,
+    fileUrl: fileUrl,
+    uploaderId: uploaderId,
+    isUserUploaded: isUserUploaded,
+    resourceType: resourceType ?? this.resourceType,
+    year: year ?? this.year,
+    department: department ?? this.department,
+    subjectName: subjectName ?? this.subjectName,
+  );
+
   @override
   List<Object?> get props => [
-        id,
-        courseId,
-        semesterId,
-        courseCode,
-        title,
-        description,
-        fileName,
-        fileType,
-        category,
-        fileSizeLabel,
-        authorName,
-        uploadedAt,
-        previewContent,
-        fileUrl,
-      ];
+    id,
+    courseId,
+    semesterId,
+    courseCode,
+    title,
+    description,
+    fileName,
+    fileType,
+    category,
+    fileSizeLabel,
+    authorName,
+    uploadedAt,
+    previewContent,
+    fileUrl,
+    uploaderId,
+    isUserUploaded,
+    resourceType,
+    year,
+    department,
+    subjectName,
+  ];
 }

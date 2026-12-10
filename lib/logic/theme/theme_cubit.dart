@@ -1,9 +1,9 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive/hive.dart';
 
 class ThemeCubit extends Cubit<ThemeMode> {
-  ThemeCubit({this.settingsBox}) : super(ThemeMode.light);
+  ThemeCubit({this.settingsBox}) : super(ThemeMode.system);
 
   static const String _themeModeKey = 'theme_mode';
   final Box<dynamic>? settingsBox;
@@ -18,6 +18,7 @@ class ThemeCubit extends Cubit<ThemeMode> {
     final box = settingsBox;
     if (box != null) {
       await box.put(_themeModeKey, mode.name);
+      await box.flush();
     } else {
       _memoryMode = mode;
     }
@@ -26,8 +27,8 @@ class ThemeCubit extends Cubit<ThemeMode> {
 
   ThemeMode _parse(Object? value) => switch (value) {
     'dark' => ThemeMode.dark,
-    'system' => ThemeMode.system,
     'light' => ThemeMode.light,
-    _ => ThemeMode.light,
+    'system' => ThemeMode.system,
+    _ => ThemeMode.system,
   };
 }

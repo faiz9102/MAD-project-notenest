@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/user_model.dart';
@@ -23,9 +25,9 @@ class AuthCubit extends Cubit<AuthState> {
   Future<UserModel?> register({
     required String fullName,
     required String email,
-    required String rollNumber,
-    required String department,
-    required int semester,
+    String rollNumber = '',
+    String department = 'Computer Science',
+    int semester = 1,
     required String campus,
     required String password,
   }) async {
@@ -84,6 +86,9 @@ class AuthCubit extends Cubit<AuthState> {
     required String department,
     required int semester,
     required String campus,
+    Uint8List? avatarBytes,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) async {
     final currentState = state;
     if (currentState is! Authenticated) return null;
@@ -94,6 +99,9 @@ class AuthCubit extends Cubit<AuthState> {
       department: department,
       semester: semester,
       campus: campus,
+      avatarBytes: avatarBytes,
+      avatarPath: avatarPath,
+      clearAvatar: clearAvatar,
     );
     emit(Authenticated(user));
     return user;
@@ -112,6 +120,7 @@ class AuthCubit extends Cubit<AuthState> {
       currentPassword: currentPassword,
       newPassword: newPassword,
     );
-    emit(Authenticated(currentState.user));
+    final refreshed = await _repository.currentUser();
+    emit(Authenticated(refreshed ?? currentState.user));
   }
 }

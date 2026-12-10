@@ -90,9 +90,7 @@ void main() {
       seed: () => SavedLoaded(notes: [sampleNote], savedIds: {sampleNote.id}),
       setUp: () async => localDataSource.saveNote(sampleNote),
       act: (bloc) => bloc.add(RemoveSavedNote(sampleNote.id)),
-      expect: () => [
-        const SavedLoaded(notes: [], savedIds: {}),
-      ],
+      expect: () => [const SavedLoaded(notes: [], savedIds: {})],
     );
   });
 }

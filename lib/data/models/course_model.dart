@@ -41,5 +41,12 @@ class CourseModel extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, semesterId, code, name, department, noteCount];
+  List<Object?> get props => [
+    id,
+    semesterId,
+    code,
+    name,
+    department,
+    noteCount,
+  ];
 }

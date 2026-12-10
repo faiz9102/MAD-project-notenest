@@ -19,7 +19,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
 
   late final List<SemesterModel> _semesters;
   late final List<CourseModel> _courses;
-  late final List<NoteModel> _notes;
+  late List<NoteModel> _notes;
 
   void _initSeedData() {
     _courses = [
@@ -153,13 +153,15 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
       SemesterModel(
         id: 'sem_3',
         number: 3,
-        description: 'Core data structures, algorithms, and computer architecture.',
+        description:
+            'Core data structures, algorithms, and computer architecture.',
         courseCount: _courses.where((c) => c.semesterId == 'sem_3').length,
       ),
       SemesterModel(
         id: 'sem_4',
         number: 4,
-        description: 'Relational databases, SQL, and operating system internals.',
+        description:
+            'Relational databases, SQL, and operating system internals.',
         courseCount: _courses.where((c) => c.semesterId == 'sem_4').length,
       ),
       SemesterModel(
@@ -195,8 +197,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_1',
         courseCode: 'CS101',
         title: 'Binary Systems & Logic Gates Summary',
-        description:
-            'Concise lecture notes covering binary arithmetic, two\'s complement, and basic Boolean logic gates.',
+        description: 'Concise lecture notes covering binary arithmetic, two\'s complement, and basic Boolean logic gates.',
         fileName: 'CS101_Binary_Logic.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '1.4 MB',
@@ -218,8 +219,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_1',
         courseCode: 'CS101',
         title: 'Week 3: Algorithms & Flowcharts',
-        description:
-            'Slide deck explaining pseudocode conventions, loops, and flowchart symbols.',
+        description: 'Slide deck explaining pseudocode conventions, loops, and flowchart symbols.',
         fileName: 'CS101_Flowcharts_W3.pptx',
         fileType: NoteFileType.pptx,
         fileSizeLabel: '3.1 MB',
@@ -239,8 +239,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_1',
         courseCode: 'MT101',
         title: 'Limits & Derivatives Formula Sheet',
-        description:
-            'Single-page cheat sheet for differentiation rules, chain rule, and standard limits.',
+        description: 'Single-page cheat sheet for differentiation rules, chain rule, and standard limits.',
         fileName: 'MT101_Derivatives_Sheet.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '820 KB',
@@ -260,8 +259,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_2',
         courseCode: 'CS102',
         title: 'Four Pillars of OOP Explained',
-        description:
-            'Detailed guide to Encapsulation, Abstraction, Inheritance, and Polymorphism with code examples.',
+        description: 'Detailed guide to Encapsulation, Abstraction, Inheritance, and Polymorphism with code examples.',
         fileName: 'CS102_OOP_Pillars.md',
         fileType: NoteFileType.md,
         fileSizeLabel: '45 KB',
@@ -280,8 +278,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_2',
         courseCode: 'CS102',
         title: 'SOLID Principles Lab Handout',
-        description:
-            'Practical refactoring exercises for Single Responsibility and Dependency Inversion.',
+        description: 'Practical refactoring exercises for Single Responsibility and Dependency Inversion.',
         fileName: 'CS102_SOLID_Lab.docx',
         fileType: NoteFileType.docx,
         fileSizeLabel: '640 KB',
@@ -320,8 +317,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_3',
         courseCode: 'CS201',
         title: 'Trees, AVL Rotations & Heaps',
-        description:
-            'Step-by-step diagrams for LL, RR, LR, RL rotations and min-heapify.',
+        description: 'Step-by-step diagrams for LL, RR, LR, RL rotations and min-heapify.',
         fileName: 'CS201_AVL_Heaps.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '2.8 MB',
@@ -339,8 +335,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_3',
         courseCode: 'CS201',
         title: 'Big-O Complexity Comparison',
-        description:
-            'Quick reference for sorting and searching time/space complexities.',
+        description: 'Quick reference for sorting and searching time/space complexities.',
         fileName: 'CS201_BigO_Guide.md',
         fileType: NoteFileType.md,
         fileSizeLabel: '32 KB',
@@ -359,8 +354,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_3',
         courseCode: 'CS203',
         title: 'x86 Registers & Addressing Modes',
-        description:
-            'Overview of general-purpose registers, flags, and stack operations.',
+        description: 'Overview of general-purpose registers, flags, and stack operations.',
         fileName: 'CS203_x86_Registers.pptx',
         fileType: NoteFileType.pptx,
         fileSizeLabel: '4.0 MB',
@@ -379,8 +373,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_4',
         courseCode: 'CS202',
         title: 'PostgreSQL Normalization (1NF to BCNF)',
-        description:
-            'Practical examples of decomposing tables to eliminate update anomalies.',
+        description: 'Practical examples of decomposing tables to eliminate update anomalies.',
         fileName: 'CS202_Normalization_PostgreSQL.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '1.9 MB',
@@ -399,8 +392,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_4',
         courseCode: 'CS202',
         title: 'SQL Joins & Indexing Workshop',
-        description:
-            'INNER, LEFT, RIGHT joins plus B-Tree index performance tips in PostgreSQL.',
+        description: 'INNER, LEFT, RIGHT joins plus B-Tree index performance tips in PostgreSQL.',
         fileName: 'CS202_SQL_Joins.md',
         fileType: NoteFileType.md,
         fileSizeLabel: '54 KB',
@@ -419,8 +411,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_4',
         courseCode: 'CS204',
         title: 'Process Scheduling & Deadlocks',
-        description:
-            'FCFS, SJF, Round Robin scheduling and Banker\'s algorithm walkthrough.',
+        description: 'FCFS, SJF, Round Robin scheduling and Banker\'s algorithm walkthrough.',
         fileName: 'CS204_Scheduling_Deadlocks.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '2.3 MB',
@@ -440,8 +431,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_5',
         courseCode: 'SE301',
         title: 'Agile Scrum & Clean Architecture',
-        description:
-            'Sprint ceremonies, user stories, and layered architecture patterns.',
+        description: 'Sprint ceremonies, user stories, and layered architecture patterns.',
         fileName: 'SE301_Agile_Architecture.pptx',
         fileType: NoteFileType.pptx,
         fileSizeLabel: '3.5 MB',
@@ -458,8 +448,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_5',
         courseCode: 'CS305',
         title: 'TCP/IP & HTTP/3 Overview',
-        description:
-            'Three-way handshake, congestion control, and modern transport protocols.',
+        description: 'Three-way handshake, congestion control, and modern transport protocols.',
         fileName: 'CS305_TCPIP_Notes.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '1.7 MB',
@@ -476,8 +465,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_6',
         courseCode: 'CS302',
         title: 'Flutter BLoC & Hive Persistence Guide',
-        description:
-            'Complete guide to reactive state management with flutter_bloc and local caching with Hive.',
+        description: 'Complete guide to reactive state management with flutter_bloc and local caching with Hive.',
         fileName: 'CS302_Flutter_BLoC_Hive.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '2.6 MB',
@@ -495,8 +483,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_6',
         courseCode: 'CS302',
         title: 'Material 3 UI Design Checklist',
-        description:
-            'Spacing, typography hierarchy, and accessible contrast guidelines.',
+        description: 'Spacing, typography hierarchy, and accessible contrast guidelines.',
         fileName: 'CS302_Material3_Checklist.docx',
         fileType: NoteFileType.docx,
         fileSizeLabel: '510 KB',
@@ -514,8 +501,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_7',
         courseCode: 'AI401',
         title: 'Gradient Descent & Backpropagation',
-        description:
-            'Mathematical intuition behind loss minimization and chain rule updates.',
+        description: 'Mathematical intuition behind loss minimization and chain rule updates.',
         fileName: 'AI401_Backprop.pdf',
         fileType: NoteFileType.pdf,
         fileSizeLabel: '3.2 MB',
@@ -532,8 +518,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_8',
         courseCode: 'CS499',
         title: 'FYP Proposal & Thesis Template',
-        description:
-            'Official formatting guidelines, abstract structure, and citation style.',
+        description: 'Official formatting guidelines, abstract structure, and citation style.',
         fileName: 'CS499_FYP_Template.docx',
         fileType: NoteFileType.docx,
         fileSizeLabel: '950 KB',
@@ -552,8 +537,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_1',
         courseCode: 'CS101',
         title: 'CS101 Fall 2025 Final Exam Paper',
-        description:
-            'Official Fall 2025 final exam covering number systems, Boolean algebra, and basic algorithms.',
+        description: 'Official Fall 2025 final exam covering number systems, Boolean algebra, and basic algorithms.',
         fileName: 'CS101_Final_Fall2025.pdf',
         fileType: NoteFileType.pdf,
         category: NoteCategory.pastPaper,
@@ -572,8 +556,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_3',
         courseCode: 'CS201',
         title: 'CS201 Spring 2025 Midterm Paper',
-        description:
-            'Midterm past paper with questions on linked lists, stacks, queues, and asymptotic complexity.',
+        description: 'Midterm past paper with questions on linked lists, stacks, queues, and asymptotic complexity.',
         fileName: 'CS201_Midterm_Spring2025.pdf',
         fileType: NoteFileType.pdf,
         category: NoteCategory.pastPaper,
@@ -592,8 +575,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_5',
         courseCode: 'SE301',
         title: 'SE301 Fall 2025 Final Paper + Solution',
-        description:
-            'Past final exam on SDLC models, UML sequence diagrams, and black-box testing.',
+        description: 'Past final exam on SDLC models, UML sequence diagrams, and black-box testing.',
         fileName: 'SE301_Final_Fall2025.pdf',
         fileType: NoteFileType.pdf,
         category: NoteCategory.pastPaper,
@@ -611,8 +593,7 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
         semesterId: 'sem_7',
         courseCode: 'AI401',
         title: 'AI401 Spring 2025 Final Exam Paper',
-        description:
-            'Final exam covering gradient descent, SVM margins, bias-variance tradeoff, and k-means.',
+        description: 'Final exam covering gradient descent, SVM margins, bias-variance tradeoff, and k-means.',
         fileName: 'AI401_Final_Spring2025.pdf',
         fileType: NoteFileType.pdf,
         category: NoteCategory.pastPaper,
@@ -625,6 +606,25 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
             'Q2 (25 pts): Compute one iteration of k-means (k=2) on the given 2D dataset.',
       ),
     ];
+
+    final courseById = {for (final c in _courses) c.id: c};
+    _notes = _notes.map((note) {
+      final course = courseById[note.courseId];
+      final inferredCategory =
+          note.category == NoteCategory.note &&
+              note.fileType == NoteFileType.pptx
+          ? NoteCategory.slides
+          : note.category;
+      return note.copyWith(
+        category: inferredCategory,
+        department: note.department.isNotEmpty
+            ? note.department
+            : (course?.department ?? ''),
+        subjectName: note.subjectName.isNotEmpty
+            ? note.subjectName
+            : (course?.name ?? ''),
+      );
+    }).toList();
   }
 
   @override
@@ -660,6 +660,8 @@ class MockRemoteNoteDataSource implements RemoteNoteDataSource {
     if (q.isEmpty) return [];
     return _notes.where((note) {
       return note.title.toLowerCase().contains(q) ||
+          note.subjectName.toLowerCase().contains(q) ||
+          note.department.toLowerCase().contains(q) ||
           note.courseCode.toLowerCase().contains(q) ||
           note.description.toLowerCase().contains(q) ||
           note.authorName.toLowerCase().contains(q);

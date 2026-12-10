@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_motion.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../logic/directory/directory_bloc.dart';
+import '../../logic/directory/directory_event.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_state.dart';
+import '../widgets/common/app_snackbar.dart';
 import 'directory_screen.dart';
 import 'explore_screen.dart';
 import 'saved_screen.dart';
@@ -19,6 +23,7 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> with TickerProviderStateMixin {
   int _selectedIndex = 0;
+  DateTime? _lastBackPressed;
   late final List<AnimationController> _tabAnimations;
 
   @override
@@ -59,23 +64,60 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin {
     });
   }
 
+  void _openExplore() => _selectTab(0);
   void _openDirectory() => _selectTab(1);
   void _openSaved() => _selectTab(2);
+
+  void _handleSystemBack() {
+    if (_selectedIndex == 1) {
+      final dirState = context.read<DirectoryBloc>().state;
+      if (dirState.selectedSemester != null) {
+        context.read<DirectoryBloc>().add(const NavigateBackInDirectory());
+        return;
+      }
+      _openExplore();
+      return;
+    }
+
+    if (_selectedIndex == 2) {
+      _openExplore();
+      return;
+    }
+
+    // Explore tab (root): require double back press within 2 seconds.
+    final now = DateTime.now();
+    if (_lastBackPressed == null ||
+        now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
+      _lastBackPressed = now;
+      AppSnackBar.info(context, 'Press back again to exit');
+      return;
+    }
+    SystemNavigator.pop();
+  }
 
   List<Widget> _pages() => [
     ExploreScreen(
       onOpenDirectoryTab: _openDirectory,
       onOpenSavedTab: _openSaved,
     ),
-    const DirectoryScreen(),
-    SavedScreen(onBrowseDirectory: _openDirectory),
+    DirectoryScreen(onBackToExplore: _openExplore),
+    SavedScreen(
+      onBrowseDirectory: _openDirectory,
+      onBackToExplore: _openExplore,
+    ),
   ];
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: _buildTabStack(),
-    bottomNavigationBar: BlocBuilder<SavedBloc, SavedState>(
-      builder: (context, state) => _buildNavigationBar(context, state),
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _handleSystemBack();
+    },
+    child: Scaffold(
+      body: _buildTabStack(),
+      bottomNavigationBar: BlocBuilder<SavedBloc, SavedState>(
+        builder: (context, state) => _buildNavigationBar(context, state),
+      ),
     ),
   );
 
@@ -96,80 +138,93 @@ class _MainShellState extends State<MainShell> with TickerProviderStateMixin {
 
   Widget _buildNavigationBar(BuildContext context, SavedState state) {
     final savedCount = state is SavedLoaded ? state.notes.length : 0;
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(
-          AppSpacing.sm,
-          0,
-          AppSpacing.sm,
-          AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(AppSpacing.navigationRadius),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primaryAccent.withValues(alpha: 0.1),
-              blurRadius: 24,
-              offset: const Offset(0, 5),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              0,
+              AppSpacing.sm,
+              AppSpacing.xs,
             ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: _selectTab,
-          destinations: [
-            NavigationDestination(
-              icon: _SwapIcon(
-                selected: _selectedIndex == 0,
-                outline: Icons.explore_outlined,
-                filled: Icons.explore_rounded,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppSpacing.navigationRadius),
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: AppSpacing.borderWidth,
               ),
-              selectedIcon: _SwapIcon(
-                selected: true,
-                outline: Icons.explore_outlined,
-                filled: Icons.explore_rounded,
-              ),
-              label: 'Explore',
-            ),
-            NavigationDestination(
-              icon: _SwapIcon(
-                selected: _selectedIndex == 1,
-                outline: Icons.folder_outlined,
-                filled: Icons.folder_rounded,
-              ),
-              selectedIcon: _SwapIcon(
-                selected: true,
-                outline: Icons.folder_outlined,
-                filled: Icons.folder_rounded,
-              ),
-              label: 'Directory',
-            ),
-            NavigationDestination(
-              icon: Badge(
-                backgroundColor: AppColors.primaryAccent,
-                isLabelVisible: savedCount > 0,
-                label: Text('$savedCount'),
-                child: _SwapIcon(
-                  selected: _selectedIndex == 2,
-                  outline: Icons.bookmark_border_rounded,
-                  filled: Icons.bookmark_rounded,
+              boxShadow: [
+                BoxShadow(
+                  color: (isDark ? AppColors.black : AppColors.primaryAccent)
+                      .withValues(alpha: isDark ? 0.35 : 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 6),
                 ),
-              ),
-              selectedIcon: Badge(
-                backgroundColor: AppColors.primaryAccent,
-                isLabelVisible: savedCount > 0,
-                label: Text('$savedCount'),
-                child: const Icon(Icons.bookmark_rounded),
-              ),
-              label: 'Saved',
+              ],
             ),
-          ],
+            clipBehavior: Clip.antiAlias,
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: _selectTab,
+              destinations: [
+                NavigationDestination(
+                  icon: _SwapIcon(
+                    selected: _selectedIndex == 0,
+                    outline: Icons.explore_outlined,
+                    filled: Icons.explore_rounded,
+                  ),
+                  selectedIcon: _SwapIcon(
+                    selected: true,
+                    outline: Icons.explore_outlined,
+                    filled: Icons.explore_rounded,
+                  ),
+                  label: 'Explore',
+                ),
+                NavigationDestination(
+                  icon: _SwapIcon(
+                    selected: _selectedIndex == 1,
+                    outline: Icons.folder_outlined,
+                    filled: Icons.folder_rounded,
+                  ),
+                  selectedIcon: _SwapIcon(
+                    selected: true,
+                    outline: Icons.folder_outlined,
+                    filled: Icons.folder_rounded,
+                  ),
+                  label: 'Directory',
+                ),
+                NavigationDestination(
+                  icon: Badge(
+                    backgroundColor: AppColors.primaryAccent,
+                    isLabelVisible: savedCount > 0,
+                    label: Text('$savedCount'),
+                    child: _SwapIcon(
+                      selected: _selectedIndex == 2,
+                      outline: Icons.bookmark_border_rounded,
+                      filled: Icons.bookmark_rounded,
+                    ),
+                  ),
+                  selectedIcon: Badge(
+                    backgroundColor: AppColors.primaryAccent,
+                    isLabelVisible: savedCount > 0,
+                    label: Text('$savedCount'),
+                    child: const Icon(Icons.bookmark_rounded),
+                  ),
+                  label: 'Saved',
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -228,7 +283,7 @@ class _SwapIcon extends StatelessWidget {
     child: Icon(
       selected ? filled : outline,
       key: ValueKey(selected),
-      color: selected ? Theme.of(context).colorScheme.secondary : null,
+      color: selected ? Theme.of(context).colorScheme.primary : null,
     ),
   );
 }

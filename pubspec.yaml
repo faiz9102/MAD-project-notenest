@@ -41,6 +41,10 @@ dependencies:
   intl: ^0.20.3
   google_fonts: ^6.2.1
   crypto: ^3.0.6
+  file_picker: ^8.1.2
+  image_picker: ^1.1.2
+  path_provider: ^2.1.4
+  open_filex: ^4.5.0
 
 dev_dependencies:
   flutter_test:

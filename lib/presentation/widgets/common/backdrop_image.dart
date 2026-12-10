@@ -11,6 +11,7 @@ class BackdropImage extends StatefulWidget {
     this.kenBurns = false,
     this.overlay = AppColors.heroOverlay,
     this.scrimOpacity = 0.58,
+    this.imageAlignment = Alignment.center,
   });
 
   final String assetPath;
@@ -18,6 +19,7 @@ class BackdropImage extends StatefulWidget {
   final bool kenBurns;
   final Gradient overlay;
   final double scrimOpacity;
+  final Alignment imageAlignment;
 
   @override
   State<BackdropImage> createState() => _BackdropImageState();
@@ -63,31 +65,42 @@ class _BackdropImageState extends State<BackdropImage>
   );
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => Transform.scale(
-              scale: 1 + (_controller.value * 0.08),
-              child: Image.asset(
-                widget.assetPath,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => _fallback(),
+  Widget build(BuildContext context) {
+    final background = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => Transform.scale(
+        scale: 1 + (_controller.value * 0.08),
+        child: Image.asset(
+          widget.assetPath,
+          fit: BoxFit.cover,
+          alignment: widget.imageAlignment,
+          errorBuilder: (context, error, stackTrace) => _fallback(),
+        ),
+      ),
+    );
+
+    return RepaintBoundary(
+      child: ClipRect(
+        child: Stack(
+          fit: widget.child == null ? StackFit.expand : StackFit.passthrough,
+          children: [
+            Positioned.fill(child: background),
+            Positioned.fill(
+              child: ColoredBox(
+                color: AppColors.black.withValues(alpha: widget.scrimOpacity),
               ),
             ),
-          ),
-          ColoredBox(
-            color: AppColors.black.withValues(alpha: widget.scrimOpacity),
-          ),
-          DecoratedBox(decoration: BoxDecoration(gradient: widget.overlay)),
-          if (widget.child != null) widget.child!,
-        ],
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: widget.overlay),
+              ),
+            ),
+            ?widget.child,
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _CinematicPatternPainter extends CustomPainter {

@@ -6,8 +6,8 @@ import 'directory_state.dart';
 
 class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
   DirectoryBloc({required NoteRepository noteRepository})
-      : _repository = noteRepository,
-        super(const DirectoryState()) {
+    : _repository = noteRepository,
+      super(const DirectoryState()) {
     on<LoadDirectoryHome>(_onLoadDirectoryHome);
     on<SelectSemester>(_onSelectSemester);
     on<SelectCourse>(_onSelectCourse);
@@ -15,6 +15,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
     on<ResetDirectoryToRoot>(_onResetToRoot);
     on<FilterByFileType>(_onFilterByFileType);
     on<FilterByCategory>(_onFilterByCategory);
+    on<FilterByDepartment>(_onFilterByDepartment);
     on<SearchNotes>(_onSearchNotes);
   }
 
@@ -61,8 +62,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
       ),
     );
     try {
-      final courses =
-          await _repository.getCoursesBySemester(event.semester.id);
+      final courses = await _repository.getCoursesBySemester(event.semester.id);
       emit(state.copyWith(courses: courses, isLoading: false));
     } catch (e) {
       emit(
@@ -109,7 +109,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
         state.copyWith(
           clearSelectedCourse: true,
           clearFileTypeFilter: true,
-        clearCategoryFilter: true,
+          clearCategoryFilter: true,
           notes: const [],
         ),
       );
@@ -119,7 +119,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
           clearSelectedSemester: true,
           clearSelectedCourse: true,
           clearFileTypeFilter: true,
-        clearCategoryFilter: true,
+          clearCategoryFilter: true,
           courses: const [],
           notes: const [],
         ),
@@ -165,6 +165,17 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
     }
   }
 
+  void _onFilterByDepartment(
+    FilterByDepartment event,
+    Emitter<DirectoryState> emit,
+  ) {
+    if (event.department == null || event.department!.isEmpty) {
+      emit(state.copyWith(clearDepartmentFilter: true));
+    } else {
+      emit(state.copyWith(activeDepartmentFilter: event.department));
+    }
+  }
+
   Future<void> _onSearchNotes(
     SearchNotes event,
     Emitter<DirectoryState> emit,
@@ -179,12 +190,7 @@ class DirectoryBloc extends Bloc<DirectoryEvent, DirectoryState> {
       final results = await _repository.searchNotes(trimmed);
       emit(state.copyWith(searchResults: results, isLoading: false));
     } catch (e) {
-      emit(
-        state.copyWith(
-          isLoading: false,
-          errorMessage: 'Search failed: $e',
-        ),
-      );
+      emit(state.copyWith(isLoading: false, errorMessage: 'Search failed: $e'));
     }
   }
 }

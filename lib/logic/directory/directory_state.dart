@@ -15,6 +15,7 @@ class DirectoryState extends Equatable {
     this.selectedCourse,
     this.activeFileTypeFilter,
     this.activeCategoryFilter,
+    this.activeDepartmentFilter,
     this.searchQuery = '',
     this.isLoading = false,
     this.errorMessage,
@@ -29,9 +30,16 @@ class DirectoryState extends Equatable {
   final CourseModel? selectedCourse;
   final NoteFileType? activeFileTypeFilter;
   final NoteCategory? activeCategoryFilter;
+  final String? activeDepartmentFilter;
   final String searchQuery;
   final bool isLoading;
   final String? errorMessage;
+
+  List<CourseModel> get filteredCourses {
+    if (activeDepartmentFilter == null) return courses;
+    final target = activeDepartmentFilter!.toLowerCase();
+    return courses.where((c) => c.department.toLowerCase() == target).toList();
+  }
 
   List<NoteModel> get filteredNotes {
     return notes.where((n) {
@@ -39,17 +47,26 @@ class DirectoryState extends Equatable {
           activeFileTypeFilter == null || n.fileType == activeFileTypeFilter;
       final matchesCategory =
           activeCategoryFilter == null || n.category == activeCategoryFilter;
-      return matchesType && matchesCategory;
+      final matchesDept =
+          activeDepartmentFilter == null ||
+          n.department.toLowerCase() == activeDepartmentFilter!.toLowerCase();
+      return matchesType && matchesCategory && matchesDept;
     }).toList();
   }
 
-  List<NoteModel> get filteredRecentNotes => _applyCategory(recentNotes);
+  List<NoteModel> get filteredRecentNotes => _applyFilters(recentNotes);
 
-  List<NoteModel> get filteredSearchResults => _applyCategory(searchResults);
+  List<NoteModel> get filteredSearchResults => _applyFilters(searchResults);
 
-  List<NoteModel> _applyCategory(List<NoteModel> source) {
-    if (activeCategoryFilter == null) return source;
-    return source.where((n) => n.category == activeCategoryFilter).toList();
+  List<NoteModel> _applyFilters(List<NoteModel> source) {
+    return source.where((n) {
+      final matchesCategory =
+          activeCategoryFilter == null || n.category == activeCategoryFilter;
+      final matchesDept =
+          activeDepartmentFilter == null ||
+          n.department.toLowerCase() == activeDepartmentFilter!.toLowerCase();
+      return matchesCategory && matchesDept;
+    }).toList();
   }
 
   DirectoryState copyWith({
@@ -66,6 +83,8 @@ class DirectoryState extends Equatable {
     bool clearFileTypeFilter = false,
     NoteCategory? activeCategoryFilter,
     bool clearCategoryFilter = false,
+    String? activeDepartmentFilter,
+    bool clearDepartmentFilter = false,
     String? searchQuery,
     bool? isLoading,
     String? errorMessage,
@@ -80,14 +99,18 @@ class DirectoryState extends Equatable {
       selectedSemester: clearSelectedSemester
           ? null
           : (selectedSemester ?? this.selectedSemester),
-      selectedCourse:
-          clearSelectedCourse ? null : (selectedCourse ?? this.selectedCourse),
+      selectedCourse: clearSelectedCourse
+          ? null
+          : (selectedCourse ?? this.selectedCourse),
       activeFileTypeFilter: clearFileTypeFilter
           ? null
           : (activeFileTypeFilter ?? this.activeFileTypeFilter),
       activeCategoryFilter: clearCategoryFilter
           ? null
           : (activeCategoryFilter ?? this.activeCategoryFilter),
+      activeDepartmentFilter: clearDepartmentFilter
+          ? null
+          : (activeDepartmentFilter ?? this.activeDepartmentFilter),
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -96,17 +119,18 @@ class DirectoryState extends Equatable {
 
   @override
   List<Object?> get props => [
-        semesters,
-        recentNotes,
-        courses,
-        notes,
-        searchResults,
-        selectedSemester,
-        selectedCourse,
-        activeFileTypeFilter,
-        activeCategoryFilter,
-        searchQuery,
-        isLoading,
-        errorMessage,
-      ];
+    semesters,
+    recentNotes,
+    courses,
+    notes,
+    searchResults,
+    selectedSemester,
+    selectedCourse,
+    activeFileTypeFilter,
+    activeCategoryFilter,
+    activeDepartmentFilter,
+    searchQuery,
+    isLoading,
+    errorMessage,
+  ];
 }

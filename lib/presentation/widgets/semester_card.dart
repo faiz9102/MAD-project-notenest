@@ -54,11 +54,11 @@ class _SemesterCardContent extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xxs,
               ),
               decoration: BoxDecoration(
-                color: AppColors.primaryAccent.withValues(alpha: 0.84),
+                color: AppColors.primaryAccent.withValues(alpha: 0.86),
                 borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
               ),
               child: Text(
@@ -66,48 +66,49 @@ class _SemesterCardContent extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: AppColors.white,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+                  letterSpacing: 0.6,
                 ),
               ),
             ),
             const Icon(
               Icons.arrow_outward_rounded,
               color: AppColors.white,
-              size: 20,
+              size: 16,
             ),
           ],
         ),
         const Spacer(),
         Text(
           semester.displayLabel,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: AppColors.white),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: AppSpacing.xxs),
+        const SizedBox(height: 2),
         Text(
           '${semester.courseCount} ${semester.courseCount == 1 ? 'course' : 'courses'}',
-          style: Theme.of(context).textTheme.bodySmall
+          style: Theme.of(context).textTheme.labelSmall
               ?.copyWith(color: AppColors.textSecondary),
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.xxs),
         Row(
           children: [
             Expanded(
               child: Text(
-                'Start studying',
+                'Browse',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   color: AppColors.secondaryAccent,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
             const Icon(
               Icons.arrow_forward_rounded,
               color: AppColors.secondaryAccent,
-              size: 17,
+              size: 14,
             ),
           ],
         ),

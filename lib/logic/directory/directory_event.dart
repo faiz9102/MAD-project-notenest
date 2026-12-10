@@ -59,6 +59,15 @@ class FilterByCategory extends DirectoryEvent {
   List<Object?> get props => [category];
 }
 
+class FilterByDepartment extends DirectoryEvent {
+  const FilterByDepartment(this.department);
+
+  final String? department;
+
+  @override
+  List<Object?> get props => [department];
+}
+
 class SearchNotes extends DirectoryEvent {
   const SearchNotes(this.query);
 

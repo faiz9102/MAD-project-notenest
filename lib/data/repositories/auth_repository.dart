@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:hive/hive.dart';
@@ -11,9 +12,9 @@ abstract interface class AuthRepository {
   Future<UserModel> register({
     required String fullName,
     required String email,
-    required String rollNumber,
-    required String department,
-    required int semester,
+    String rollNumber = '',
+    String department = 'Computer Science',
+    int semester = 1,
     required String campus,
     required String password,
   });
@@ -33,6 +34,9 @@ abstract interface class AuthRepository {
     required String department,
     required int semester,
     required String campus,
+    Uint8List? avatarBytes,
+    String? avatarPath,
+    bool clearAvatar = false,
   });
 
   Future<void> changePassword({
@@ -64,6 +68,8 @@ class LocalAuthRepository implements AuthRepository {
 
   String _normalizedEmail(String email) => email.trim().toLowerCase();
 
+  String _normalizedPassword(String password) => password.trim();
+
   void _validateNumlEmail(String email) {
     final pattern =
         '^[A-Za-z0-9._%+-]+@${RegExp.escape(AppConstants.allowedEmailDomain)}\$';
@@ -73,9 +79,10 @@ class LocalAuthRepository implements AuthRepository {
   }
 
   void _validatePassword(String password) {
-    if (password.length < 8 ||
-        !RegExp('[A-Za-z]').hasMatch(password) ||
-        !RegExp('[0-9]').hasMatch(password)) {
+    final trimmed = _normalizedPassword(password);
+    if (trimmed.length < 8 ||
+        !RegExp('[A-Za-z]').hasMatch(trimmed) ||
+        !RegExp('[0-9]').hasMatch(trimmed)) {
       throw const AuthException(
         'Use at least 8 characters with a letter and a number',
       );
@@ -87,8 +94,9 @@ class LocalAuthRepository implements AuthRepository {
     return base64Url.encode(bytes);
   }
 
-  String _hashPassword(String salt, String password) =>
-      sha256.convert(utf8.encode('$salt:$password')).toString();
+  String _hashPassword(String salt, String password) => sha256
+      .convert(utf8.encode('$salt:${_normalizedPassword(password)}'))
+      .toString();
 
   Object? _readUser(String email) =>
       usersBox?.get(email) ?? _memoryUsers[email];
@@ -97,6 +105,7 @@ class LocalAuthRepository implements AuthRepository {
     final box = usersBox;
     if (box != null) {
       await box.put(email, user);
+      await box.flush();
     } else {
       _memoryUsers[email] = user;
     }
@@ -109,6 +118,7 @@ class LocalAuthRepository implements AuthRepository {
     final box = sessionBox;
     if (box != null) {
       await box.put(_activeUserKey, email);
+      await box.flush();
     } else {
       _memorySession = email;
     }
@@ -118,6 +128,7 @@ class LocalAuthRepository implements AuthRepository {
     final box = sessionBox;
     if (box != null) {
       await box.delete(_activeUserKey);
+      await box.flush();
     }
     _memorySession = null;
   }
@@ -126,18 +137,15 @@ class LocalAuthRepository implements AuthRepository {
   Future<UserModel> register({
     required String fullName,
     required String email,
-    required String rollNumber,
-    required String department,
-    required int semester,
+    String rollNumber = '',
+    String department = 'Computer Science',
+    int semester = 1,
     required String campus,
     required String password,
   }) async {
     _validateNumlEmail(email);
     if (fullName.trim().length < 3) {
       throw const AuthException('Enter your full name');
-    }
-    if (rollNumber.trim().isEmpty) {
-      throw const AuthException('Enter your roll or registration number');
     }
     _validatePassword(password);
     final normalizedEmail = _normalizedEmail(email);
@@ -169,13 +177,13 @@ class LocalAuthRepository implements AuthRepository {
     required String password,
   }) async {
     _validateNumlEmail(email);
-    if (password.isEmpty) {
+    if (_normalizedPassword(password).isEmpty) {
       throw const AuthException('Enter your password');
     }
     final normalizedEmail = _normalizedEmail(email);
     final storedValue = _readUser(normalizedEmail);
     if (storedValue is! Map) {
-      throw const AuthException('No account found');
+      throw const AuthException('No account found for this email');
     }
     final user = UserModel.fromMap(storedValue);
     if (_hashPassword(user.salt, password) != user.passwordHash) {
@@ -189,7 +197,7 @@ class LocalAuthRepository implements AuthRepository {
   Future<UserModel?> currentUser() async {
     final email = _readSession();
     if (email == null) return null;
-    final storedValue = _readUser(email);
+    final storedValue = _readUser(_normalizedEmail(email));
     if (storedValue is! Map) return null;
     return UserModel.fromMap(storedValue);
   }
@@ -208,6 +216,9 @@ class LocalAuthRepository implements AuthRepository {
     required String department,
     required int semester,
     required String campus,
+    Uint8List? avatarBytes,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) async {
     final updatedUser = user.copyWith(
       fullName: fullName.trim(),
@@ -215,6 +226,9 @@ class LocalAuthRepository implements AuthRepository {
       department: department,
       semester: semester,
       campus: campus,
+      avatarBytes: avatarBytes,
+      avatarPath: avatarPath,
+      clearAvatar: clearAvatar,
     );
     await _writeUser(updatedUser.email, updatedUser.toMap());
     return updatedUser;
@@ -242,6 +256,8 @@ class LocalAuthRepository implements AuthRepository {
       passwordHash: _hashPassword(salt, newPassword),
       salt: salt,
       createdAt: user.createdAt,
+      avatarBytes: user.avatarBytes,
+      avatarPath: user.avatarPath,
     );
     await _writeUser(updatedUser.email, updatedUser.toMap());
   }

@@ -30,6 +30,17 @@ abstract final class AppColors {
   static const lightBorder = Color(0xFFE0E5EA);
   static const lightSecondaryAccent = Color(0xFF795400);
 
+  // Snackbar & feature strip tokens
+  static const snackbarDarkBg = Color(0xFF1B2430);
+  static const snackbarLightBg = Color(0xFFFFFFFF);
+  static const snackbarSuccess = Color(0xFF2E9E6B);
+  static const snackbarError = Color(0xFFD94A4A);
+  static const snackbarWarning = Color(0xFFE09F24);
+  static const snackbarInfo = primaryAccent;
+  static const featureStripBg = Color(0xFF0E1319);
+  static const backButtonBg = Color(0x730B0F14);
+  static const backButtonBorder = Color(0x33FFFFFF);
+
   static const pdf = Color(0xFFC67A75);
   static const pptx = Color(0xFFC58B55);
   static const docx = Color(0xFF718DAA);
@@ -41,6 +52,12 @@ abstract final class AppColors {
     end: Alignment.bottomCenter,
     colors: [Color(0x190B0F14), Color(0x990B0F14), Color(0xFF0B0F14)],
     stops: [0, 0.53, 1],
+  );
+  static const heroOverlayBright = LinearGradient(
+    begin: Alignment.centerLeft,
+    end: Alignment.centerRight,
+    colors: [Color(0xBF0B0F14), Color(0x660B0F14), Color(0x1F0B0F14)],
+    stops: [0, 0.55, 1],
   );
   static const cardGlow = RadialGradient(
     colors: [Color(0x1FC45100), Color(0x000B0F14)],

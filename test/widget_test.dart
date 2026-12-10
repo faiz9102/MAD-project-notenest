@@ -63,7 +63,7 @@ void main() {
       expect(find.text('Explore'), findsOneWidget);
       expect(find.text('Directory'), findsOneWidget);
       expect(find.text('Saved'), findsOneWidget);
-      expect(find.text('Discover Academic Notes'), findsOneWidget);
+      expect(find.text('Start Learning'), findsOneWidget);
 
       // Filter by Past Papers in Explore
       final pastPapersFilter = find.widgetWithText(ChoiceChip, 'Past Papers');
@@ -72,6 +72,8 @@ void main() {
         240,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(pastPapersFilter);
+      await _pumpTransition(tester);
       await tester.tap(pastPapersFilter);
       await _pumpTransition(tester);
       expect(tester.widget<ChoiceChip>(pastPapersFilter).selected, isTrue);
@@ -107,7 +109,7 @@ void main() {
       await tester.tap(find.text('Explore'));
       await _pumpTransition(tester);
       await tester.scrollUntilVisible(
-        find.byType(NoteCard),
+        find.text('Recent uploads'),
         240,
         scrollable: find
             .descendant(
@@ -116,6 +118,13 @@ void main() {
             )
             .first,
       );
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -160),
+      );
+      await _pumpTransition(tester);
+      await tester.ensureVisible(find.byType(NoteCard).first);
+      await _pumpTransition(tester);
       final bookmark = find.descendant(
         of: find.byType(NoteCard).first,
         matching: find.byIcon(Icons.bookmark_border_rounded),
@@ -166,7 +175,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
     await tester.scrollUntilVisible(
-      find.byType(NoteCard),
+      find.text('Recent uploads'),
       240,
       scrollable: find
           .descendant(
@@ -175,6 +184,13 @@ void main() {
           )
           .first,
     );
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, -160),
+    );
+    await _pumpTransition(tester);
+    await tester.ensureVisible(find.byType(NoteCard).first);
+    await _pumpTransition(tester);
     final noteCard = find.byType(NoteCard).first;
     await tester.tapAt(tester.getTopLeft(noteCard) + const Offset(20, 20));
     await _pumpTransition(tester);

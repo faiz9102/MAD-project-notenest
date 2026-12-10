@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -9,30 +10,36 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../data/models/note_model.dart';
 import '../../data/models/semester_model.dart';
+import '../../logic/auth/auth_cubit.dart';
+import '../../logic/auth/auth_state.dart';
 import '../../logic/directory/directory_bloc.dart';
 import '../../logic/directory/directory_event.dart';
 import '../../logic/directory/directory_state.dart';
-import '../../logic/auth/auth_cubit.dart';
-import '../../logic/auth/auth_state.dart';
+import '../../logic/notifications/notifications_cubit.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_event.dart';
 import '../../logic/saved/saved_state.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/common/accent_text.dart';
 import '../widgets/common/animated_pressable.dart';
-import '../widgets/common/backdrop_image.dart';
-import '../widgets/common/badge_pill.dart';
+import '../widgets/common/app_snackbar.dart';
+import '../widgets/common/card_backdrop_graphic.dart';
+import '../widgets/common/department_filter_dropdown.dart';
 import '../widgets/common/fade_slide_in.dart';
 import '../widgets/common/glass_card.dart';
+import '../widgets/common/hero_section.dart';
 import '../widgets/common/section_header.dart';
 import '../widgets/common/shimmer_box.dart';
 import '../widgets/common/stat_tile.dart';
+import '../widgets/common/user_avatar.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/note_card.dart';
 import '../widgets/notenest_logo.dart';
+import '../widgets/profile_quick_menu_sheet.dart';
 import '../widgets/semester_card.dart';
 import 'note_detail_screen.dart';
-import 'profile_screen.dart';
+import 'notifications_screen.dart';
+import 'upload_note_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({
@@ -63,6 +70,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  void _toggleBookmark(NoteModel note, bool wasSaved) {
+    context.read<SavedBloc>().add(ToggleSaveNote(note));
+    if (wasSaved) {
+      AppSnackBar.info(context, 'Removed "${note.title}" from Saved');
+    } else {
+      AppSnackBar.success(context, 'Saved "${note.title}" for quick access');
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: BlocBuilder<DirectoryBloc, DirectoryState>(
@@ -85,6 +101,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final savedIds = savedState is SavedLoaded
         ? savedState.savedIds
         : const <String>{};
+    final authState = context.watch<AuthCubit>().state;
+    final currentUserId = authState is Authenticated ? authState.user.id : null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bandAlt = isDark
+        ? AppColors.backgroundAlt
+        : AppColors.lightBackgroundAlt;
 
     return RefreshIndicator(
       onRefresh: () async =>
@@ -92,40 +114,132 @@ class _ExploreScreenState extends State<ExploreScreen> {
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          SliverToBoxAdapter(child: _hero(context)),
           SliverToBoxAdapter(
-            child: _stats(context, directoryState, savedState),
+            child: _DashboardHero(
+              onStartLearning: widget.onOpenDirectoryTab,
+              onUploadNotes: () => UploadNoteScreen.open(context),
+              onNotifications: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NotificationsScreen(
+                    onOpenSavedTab: widget.onOpenSavedTab,
+                  ),
+                ),
+              ),
+              onProfile: () => ProfileQuickMenuSheet.show(
+                context,
+                onOpenSavedTab: widget.onOpenSavedTab,
+              ),
+            ),
           ),
-          SliverToBoxAdapter(child: _categoryFilter(context, directoryState)),
-          SliverToBoxAdapter(child: _offers(context)),
-          SliverToBoxAdapter(child: _semesterSection(context, directoryState)),
-          ..._recentUploads(
+          const SliverToBoxAdapter(child: _FeatureMarquee()),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _StickySearchBarDelegate(
+              topPadding: MediaQuery.paddingOf(context).top,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              borderColor: Theme.of(context).colorScheme.outlineVariant,
+              child: _centeredContent(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 6,
+                      child: _HeroSearch(
+                        controller: _searchController,
+                        onChanged: (value) {
+                          setState(() {});
+                          context.read<DirectoryBloc>().add(SearchNotes(value));
+                        },
+                        onClear: () {
+                          _searchController.clear();
+                          setState(() {});
+                          context.read<DirectoryBloc>().add(
+                            const SearchNotes(''),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      flex: 4,
+                      child: DepartmentFilterDropdown(
+                        selectedDepartment:
+                            directoryState.activeDepartmentFilter,
+                        onChanged: (dept) => context.read<DirectoryBloc>().add(
+                          FilterByDepartment(dept),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: ColoredBox(
+              color: bandAlt,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                child: _centeredContent(child: _offers(context)),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _centeredContent(
+              child: _semesterSection(context, directoryState),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xl),
+              child: _centeredContent(
+                child: _categoryFilter(context, directoryState),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _centeredContent(
+              child: _stats(context, directoryState, savedState),
+            ),
+          ),
+          ..._recentUploadsSlivers(
             context,
             directoryState,
             notes,
             savedIds,
+            currentUserId,
             isSearching,
           ),
-          SliverToBoxAdapter(child: const _CommunitySection()),
-          SliverToBoxAdapter(child: const _DashboardFooter()),
+          SliverToBoxAdapter(
+            child: ColoredBox(
+              color: bandAlt,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                child: _centeredContent(child: const _CommunitySection()),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: _centeredContent(child: const _DashboardFooter()),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: AppSpacing.floatingNavBottomPadding),
+          ),
         ],
       ),
     );
   }
 
-  Widget _hero(BuildContext context) => _DashboardHero(
-    searchController: _searchController,
-    onSearchChanged: (value) =>
-        context.read<DirectoryBloc>().add(SearchNotes(value)),
-    onClearSearch: () {
-      _searchController.clear();
-      context.read<DirectoryBloc>().add(const SearchNotes(''));
-    },
-    onStartLearning: widget.onOpenDirectoryTab,
-    onProfile: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProfileScreen(onOpenSavedTab: widget.onOpenSavedTab),
-      ),
+  Widget _centeredContent({
+    required Widget child,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppSpacing.maxContentWidth),
+      child: Padding(padding: padding, child: child),
     ),
   );
 
@@ -156,6 +270,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 label: 'Notes',
                 icon: Icons.menu_book_outlined,
                 compact: true,
+                graphic: CardGraphicType.notes,
+                accentColor: AppColors.secondaryAccent,
               ),
             ),
             const _StatDivider(),
@@ -165,6 +281,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 label: 'Saved',
                 icon: Icons.bookmark_border_rounded,
                 compact: true,
+                graphic: CardGraphicType.saved,
+                accentColor: AppColors.markdown,
               ),
             ),
             const _StatDivider(),
@@ -174,6 +292,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 label: 'Past Papers',
                 icon: Icons.history_edu_outlined,
                 compact: true,
+                graphic: CardGraphicType.pastPapers,
+                accentColor: AppColors.pdf,
               ),
             ),
           ],
@@ -186,7 +306,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       FadeSlideIn(
         index: 2,
         child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
           child: CategoryFilterBar(
             selectedCategory: state.activeCategoryFilter,
             onSelected: (category) =>
@@ -232,65 +352,62 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ),
       );
 
-  List<Widget> _recentUploads(
+  List<Widget> _recentUploadsSlivers(
     BuildContext context,
     DirectoryState state,
     List<NoteModel> notes,
     Set<String> savedIds,
+    String? currentUserId,
     bool isSearching,
   ) => [
     SliverToBoxAdapter(
-      child: FadeSlideIn(
-        index: 5,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.xxl,
-            AppSpacing.lg,
-            AppSpacing.md,
-          ),
+      child: _centeredContent(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xxl,
+          AppSpacing.lg,
+          AppSpacing.md,
+        ),
+        child: FadeSlideIn(
+          index: 5,
           child: SectionHeader(
-            eyebrow: 'Fresh from the NUML community',
             title: isSearching ? 'Search results' : 'Recent uploads',
-            subtitle: isSearching
-                ? '${notes.length} resources found'
-                : 'Notes and resources shared by NUML students.',
           ),
         ),
       ),
     ),
     if (state.isLoading && notes.isEmpty)
-      SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        sliver: SliverList.list(
-          children: const [
-            _RecentSkeleton(),
-            SizedBox(height: AppSpacing.sm),
-            _RecentSkeleton(),
-          ],
+      SliverToBoxAdapter(
+        child: _centeredContent(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: const Column(
+            children: [
+              _RecentSkeleton(),
+              SizedBox(height: AppSpacing.sm),
+              _RecentSkeleton(),
+            ],
+          ),
         ),
       )
     else if (state.errorMessage != null && notes.isEmpty)
-      SliverFillRemaining(
-        hasScrollBody: false,
-        child: EmptyStateWidget(
-          icon: Icons.error_outline_rounded,
-          title: 'Unable to load notes',
-          subtitle: state.errorMessage!,
-          actionLabel: 'Retry',
-          onAction: () =>
-              context.read<DirectoryBloc>().add(const LoadDirectoryHome()),
+      SliverToBoxAdapter(
+        child: _centeredContent(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: EmptyStateWidget(
+            icon: Icons.error_outline_rounded,
+            title: 'Unable to load notes',
+            subtitle: state.errorMessage!,
+            actionLabel: 'Retry',
+            onAction: () =>
+                context.read<DirectoryBloc>().add(const LoadDirectoryHome()),
+          ),
         ),
       )
     else if (notes.isEmpty)
-      SliverFillRemaining(
-        hasScrollBody: false,
-        child: EmptyStateWidget(
-          icon: Icons.search_off_rounded,
-          title: isSearching ? 'No matching notes' : 'No recent notes yet',
-          subtitle: isSearching
-              ? 'Try another keyword, course code, or author.'
-              : 'New study resources will show up here.',
+      SliverToBoxAdapter(
+        child: _centeredContent(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: _buildEmptyNotesState(context, state, isSearching),
         ),
       )
     else
@@ -299,88 +416,176 @@ class _ExploreScreenState extends State<ExploreScreen> {
           AppSpacing.lg,
           0,
           AppSpacing.lg,
-          AppSpacing.xxl,
+          AppSpacing.xl,
         ),
         sliver: SliverList.separated(
           itemCount: notes.length,
           separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
           itemBuilder: (context, index) {
             final note = notes[index];
-            return FadeSlideIn(
-              index: index,
-              child: NoteCard(
-                note: note,
-                isSaved: savedIds.contains(note.id),
-                onTap: () => _openNoteDetail(note),
-                onToggleSave: () =>
-                    context.read<SavedBloc>().add(ToggleSaveNote(note)),
+            return _centeredContent(
+              child: FadeSlideIn(
+                index: index,
+                child: NoteCard(
+                  note: note,
+                  isSaved: savedIds.contains(note.id),
+                  showUploadedByYouTag:
+                      note.isUserUploaded &&
+                      (currentUserId == null ||
+                          note.uploaderId == currentUserId),
+                  onTap: () => _openNoteDetail(note),
+                  onToggleSave: () =>
+                      _toggleBookmark(note, savedIds.contains(note.id)),
+                ),
               ),
             );
           },
         ),
       ),
   ];
+  Widget _buildEmptyNotesState(
+    BuildContext context,
+    DirectoryState state,
+    bool isSearching,
+  ) {
+    final hasDept = state.activeDepartmentFilter != null;
+    final hasCat = state.activeCategoryFilter != null;
+    final hasFilters = isSearching || hasDept || hasCat;
+
+    final categoryLabel =
+        state.activeCategoryFilter?.label.toLowerCase() ?? 'notes';
+    final title = isSearching
+        ? 'No matching resources'
+        : hasDept
+        ? 'No $categoryLabel in ${state.activeDepartmentFilter}'
+        : hasCat
+        ? 'No $categoryLabel yet'
+        : 'No notes uploaded yet';
+
+    final subtitle = hasFilters
+        ? 'Try clearing your filters or be the first to upload for this section.'
+        : 'Upload lecture notes, slides, or past papers to share with NUML students.';
+
+    return EmptyStateWidget(
+      icon: isSearching
+          ? Icons.search_off_rounded
+          : Icons.folder_off_outlined,
+      title: title,
+      subtitle: subtitle,
+      actionLabel: hasFilters ? 'Clear filters' : 'Upload notes',
+      onAction: hasFilters
+          ? () {
+              final bloc = context.read<DirectoryBloc>();
+              if (isSearching) {
+                _searchController.clear();
+                bloc.add(const SearchNotes(''));
+              }
+              bloc
+                ..add(const FilterByCategory(null))
+                ..add(const FilterByDepartment(null));
+              setState(() {});
+            }
+          : () => UploadNoteScreen.open(context),
+    );
+  }
+}
+
+class _StickySearchBarDelegate extends SliverPersistentHeaderDelegate {
+  const _StickySearchBarDelegate({
+    required this.topPadding,
+    required this.backgroundColor,
+    required this.borderColor,
+    required this.child,
+  });
+
+  final double topPadding;
+  final Color backgroundColor;
+  final Color borderColor;
+  final Widget child;
+
+  static const double _barHeight = 68;
+
+  @override
+  double get minExtent => _barHeight + topPadding;
+
+  @override
+  double get maxExtent => _barHeight + topPadding;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final isPinned = shrinkOffset > 0 || overlapsContent;
+    return Material(
+      color: backgroundColor,
+      elevation: isPinned ? 2 : 0,
+      shadowColor: AppColors.black.withValues(alpha: 0.12),
+      child: Container(
+        padding: EdgeInsets.only(top: topPadding),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isPinned ? borderColor : Colors.transparent,
+              width: AppSpacing.borderWidth,
+            ),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickySearchBarDelegate oldDelegate) =>
+      topPadding != oldDelegate.topPadding ||
+      backgroundColor != oldDelegate.backgroundColor ||
+      borderColor != oldDelegate.borderColor ||
+      child != oldDelegate.child;
 }
 
 class _DashboardHero extends StatelessWidget {
   const _DashboardHero({
-    required this.searchController,
-    required this.onSearchChanged,
-    required this.onClearSearch,
     required this.onStartLearning,
+    required this.onUploadNotes,
+    required this.onNotifications,
     required this.onProfile,
   });
 
-  final TextEditingController searchController;
-  final ValueChanged<String> onSearchChanged;
-  final VoidCallback onClearSearch;
   final VoidCallback onStartLearning;
+  final VoidCallback onUploadNotes;
+  final VoidCallback onNotifications;
   final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screenHeight * 0.68).clamp(500.0, 600.0);
-    return SizedBox(
-      height: heroHeight + 48,
-      child: Stack(
-        clipBehavior: Clip.none,
+    final size = MediaQuery.sizeOf(context);
+    final heroHeight = (size.height * 0.40).clamp(290.0, 400.0);
+
+    return HeroSection(
+      assetPath: 'assets/images/hero_bg.jpg',
+      kenBurns: true,
+      scrimOpacity: 0.14,
+      overlay: AppColors.heroOverlayBright,
+      imageAlignment: const Alignment(0.82, 0.0),
+      height: heroHeight,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            right: 0,
-            height: heroHeight,
-            child: BackdropImage(
-              assetPath: 'assets/images/hero_bg.jpg',
-              kenBurns: true,
-              scrimOpacity: 0.32,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.xs,
-                    AppSpacing.lg,
-                    AppSpacing.xl,
-                  ),
-                  child: _HeroCopy(
-                    onStartLearning: onStartLearning,
-                    onProfile: onProfile,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: AppSpacing.lg,
-            right: AppSpacing.lg,
-            bottom: 0,
-            child: _HeroSearch(
-              controller: searchController,
-              onChanged: onSearchChanged,
-              onClear: onClearSearch,
-            ),
+          _HeroTopRow(onNotifications: onNotifications, onProfile: onProfile),
+          const SizedBox(height: AppSpacing.sm),
+          _HeroCopyColumn(
+            onStartLearning: onStartLearning,
+            onUploadNotes: onUploadNotes,
           ),
         ],
       ),
@@ -388,34 +593,30 @@ class _DashboardHero extends StatelessWidget {
   }
 }
 
-class _HeroCopy extends StatelessWidget {
-  const _HeroCopy({required this.onStartLearning, required this.onProfile});
+class _HeroCopyColumn extends StatelessWidget {
+  const _HeroCopyColumn({
+    required this.onStartLearning,
+    required this.onUploadNotes,
+  });
 
   final VoidCallback onStartLearning;
-  final VoidCallback onProfile;
+  final VoidCallback onUploadNotes;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      _HeroTopRow(onProfile: onProfile),
-      const SizedBox(height: AppSpacing.xl),
-      const BadgePill(label: 'Exclusively for NUML students'),
-      const SizedBox(height: AppSpacing.lg),
-      Text(
-        'Discover Academic Notes',
-        style: Theme.of(context).textTheme.labelMedium
-            ?.copyWith(color: AppColors.secondaryAccent, letterSpacing: 1.1),
-      ),
-      const SizedBox(height: AppSpacing.sm),
+      const SizedBox(height: AppSpacing.xs),
       LayoutBuilder(
         builder: (context, constraints) {
           final fontSize =
               constraints.maxWidth < AppSpacing.compactWidthBreakpoint
-              ? AppTextStyles.compactHeroSize
-              : AppTextStyles.wideHeroSize;
-          final textStyle = Theme.of(context).textTheme.displaySmall
-              ?.copyWith(fontSize: fontSize, height: 1.05);
+              ? 28.0
+              : (constraints.maxWidth < 600
+                    ? AppTextStyles.compactHeroSize
+                    : AppTextStyles.wideHeroSize);
+          final textStyle = AppTextStyles.heroDisplay(fontSize);
           return AccentText(
             before: 'Share Notes.\n',
             accent: 'Learn Smarter.',
@@ -424,42 +625,41 @@ class _HeroCopy extends StatelessWidget {
           );
         },
       ),
-      const SizedBox(height: AppSpacing.md),
+      const SizedBox(height: AppSpacing.xs),
       ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: const BoxConstraints(maxWidth: 440),
         child: Text(
           'Past papers, lecture slides and solved notes shared by fellow NUML students.',
-          maxLines: 3,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary, height: 1.45),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.textSecondary, height: 1.4),
         ),
       ),
-      const Spacer(),
-      _HeroActions(onStartLearning: onStartLearning),
+      const SizedBox(height: AppSpacing.md),
+      _HeroActions(
+        onStartLearning: onStartLearning,
+        onUploadNotes: onUploadNotes,
+      ),
     ],
   );
 }
 
 class _HeroTopRow extends StatelessWidget {
-  const _HeroTopRow({required this.onProfile});
+  const _HeroTopRow({required this.onNotifications, required this.onProfile});
 
+  final VoidCallback onNotifications;
   final VoidCallback onProfile;
 
   @override
   Widget build(BuildContext context) {
     final authState = context.watch<AuthCubit>().state;
-    final userName = authState is Authenticated ? authState.user.fullName : '';
-    final initials = userName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2)
-        .map((part) => part[0].toUpperCase())
-        .join();
+    final user = authState is Authenticated ? authState.user : null;
+    final unreadCount = context.watch<NotificationsCubit>().state.unreadCount;
+
     return Row(
       children: [
-        const NoteNestLogo(size: 38, showWordmark: false, showTagline: false),
+        const NoteNestLogo(size: 36, showWordmark: false, showTagline: false),
         const SizedBox(width: AppSpacing.sm),
         Text(
           'NoteNest',
@@ -468,18 +668,25 @@ class _HeroTopRow extends StatelessWidget {
         ),
         const Spacer(),
         IconButton(
-          tooltip: 'Open profile',
-          onPressed: onProfile,
-          icon: CircleAvatar(
-            radius: AppSpacing.avatarRadius,
-            backgroundColor: AppColors.surfaceElevated,
-            child: Text(
-              initials.isEmpty ? 'NU' : initials,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w700,
-              ),
+          tooltip: 'Notifications',
+          onPressed: onNotifications,
+          icon: Badge(
+            backgroundColor: AppColors.primaryAccent,
+            isLabelVisible: unreadCount > 0,
+            label: Text(unreadCount > 9 ? '9+' : '$unreadCount'),
+            child: const Icon(
+              Icons.notifications_none_rounded,
+              color: AppColors.textPrimary,
             ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xxs),
+        Tooltip(
+          message: 'Open profile menu',
+          child: UserAvatar(
+            user: user,
+            radius: AppSpacing.avatarRadius,
+            onTap: onProfile,
           ),
         ),
       ],
@@ -488,9 +695,13 @@ class _HeroTopRow extends StatelessWidget {
 }
 
 class _HeroActions extends StatelessWidget {
-  const _HeroActions({required this.onStartLearning});
+  const _HeroActions({
+    required this.onStartLearning,
+    required this.onUploadNotes,
+  });
 
   final VoidCallback onStartLearning;
+  final VoidCallback onUploadNotes;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -500,6 +711,24 @@ class _HeroActions extends StatelessWidget {
           label: 'Start Learning',
           icon: Icons.arrow_forward_rounded,
           onPressed: onStartLearning,
+        ),
+      ),
+      const SizedBox(width: AppSpacing.sm),
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: onUploadNotes,
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text(
+            'Upload Notes',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.white,
+            backgroundColor: AppColors.surface.withValues(alpha: 0.65),
+            side: const BorderSide(color: AppColors.border),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          ),
         ),
       ),
     ],
@@ -536,6 +765,146 @@ class _AccentButton extends StatelessWidget {
   );
 }
 
+class _FeatureMarquee extends StatefulWidget {
+  const _FeatureMarquee();
+
+  @override
+  State<_FeatureMarquee> createState() => _FeatureMarqueeState();
+}
+
+class _FeatureMarqueeState extends State<_FeatureMarquee>
+    with SingleTickerProviderStateMixin {
+  static const _items = [
+    (Icons.laptop_mac_rounded, 'Access Online', 'Study anywhere'),
+    (Icons.menu_book_outlined, 'All Notes', 'Course-wise guides'),
+    (Icons.history_edu_outlined, 'Past Papers', 'Exam preparation'),
+    (Icons.slideshow_outlined, 'Lecture Slides', 'NUML class decks'),
+  ];
+
+  late final ScrollController _scrollController;
+  Ticker? _ticker;
+  Duration _lastTick = Duration.zero;
+  static const double _pixelsPerSecond = 34.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      _ticker?.stop();
+    } else if (_ticker == null) {
+      _ticker = createTicker(_onTick)..start();
+    } else if (!_ticker!.isActive) {
+      _lastTick = Duration.zero;
+      _ticker!.start();
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    if (!_scrollController.hasClients ||
+        !_scrollController.position.hasContentDimensions) {
+      _lastTick = elapsed;
+      return;
+    }
+    final dt = (elapsed - _lastTick).inMicroseconds / 1000000.0;
+    _lastTick = elapsed;
+    if (dt <= 0 || dt > 0.25) return;
+
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    final nextOffset = _scrollController.offset + (_pixelsPerSecond * dt);
+    if (nextOffset >= maxScroll) {
+      _scrollController.jumpTo(0);
+    } else {
+      _scrollController.jumpTo(nextOffset);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return RepaintBoundary(
+      child: Container(
+        width: double.infinity,
+        color: AppColors.featureStripBg,
+        padding: const EdgeInsets.only(
+          top: AppSpacing.sm,
+          bottom: AppSpacing.xl + AppSpacing.xs,
+        ),
+        child: SizedBox(
+          height: 44,
+          child: ListView.builder(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 40,
+            itemBuilder: (context, index) {
+              final (icon, title, caption) = _items[index % _items.length];
+              return Container(
+                margin: const EdgeInsets.only(right: AppSpacing.sm),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xxs,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
+                  border: Border.all(
+                    color: AppColors.border.withValues(alpha: 0.8),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: AppColors.secondaryAccent, size: 16),
+                    const SizedBox(width: AppSpacing.xs),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                          ),
+                        ),
+                        Text(
+                          caption,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 10,
+                            height: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HeroSearch extends StatelessWidget {
   const _HeroSearch({
     required this.controller,
@@ -549,7 +918,6 @@ class _HeroSearch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassCard(
-    blur: true,
     padding: EdgeInsets.zero,
     child: TextField(
       controller: controller,
@@ -582,7 +950,7 @@ class _StatDivider extends StatelessWidget {
     width: AppSpacing.borderWidth,
     height: 44,
     margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-    color: AppColors.border,
+    color: Theme.of(context).colorScheme.outlineVariant,
   );
 }
 
@@ -606,6 +974,7 @@ class _OffersSectionState extends State<_OffersSection> {
       description: 'Solved notes to clarify every concept.',
       icon: Icons.menu_book_outlined,
       color: AppColors.secondaryAccent,
+      graphic: CardGraphicType.notes,
     ),
     _OfferData(
       number: '02',
@@ -613,6 +982,7 @@ class _OffersSectionState extends State<_OffersSection> {
       description: 'Practice with papers from previous years.',
       icon: Icons.history_edu_outlined,
       color: AppColors.pdf,
+      graphic: CardGraphicType.pastPapers,
     ),
     _OfferData(
       number: '03',
@@ -620,6 +990,7 @@ class _OffersSectionState extends State<_OffersSection> {
       description: 'Course slides shared by fellow NUML students.',
       icon: Icons.slideshow_outlined,
       color: AppColors.docx,
+      graphic: CardGraphicType.lectureSlides,
     ),
     _OfferData(
       number: '04',
@@ -627,13 +998,14 @@ class _OffersSectionState extends State<_OffersSection> {
       description: 'Keep your most useful resources close.',
       icon: Icons.bookmark_border_rounded,
       color: AppColors.markdown,
+      graphic: CardGraphicType.saved,
     ),
   ];
 
   @override
   void initState() {
     super.initState();
-    _controller = PageController(viewportFraction: 0.82)
+    _controller = PageController(viewportFraction: 0.72)
       ..addListener(_updatePage);
   }
 
@@ -654,22 +1026,20 @@ class _OffersSectionState extends State<_OffersSection> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.xxl),
+    padding: const EdgeInsets.only(top: AppSpacing.xl),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
           child: SectionHeader(
-            eyebrow: "What you'll find",
             title: 'Everything you need to ace your exams',
             accentWord: 'ace your exams',
-            subtitle: 'Four resource types, shared by fellow NUML students.',
           ),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: 220,
+          height: 156,
           child: PageView.builder(
             controller: _controller,
             itemCount: _offers.length,
@@ -701,6 +1071,7 @@ class _OfferData {
     required this.description,
     required this.icon,
     required this.color,
+    required this.graphic,
   });
 
   final String number;
@@ -708,6 +1079,7 @@ class _OfferData {
   final String description;
   final IconData icon;
   final Color color;
+  final CardGraphicType graphic;
 }
 
 class _OfferCard extends StatelessWidget {
@@ -722,51 +1094,68 @@ class _OfferCard extends StatelessWidget {
     borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
     onTap: onTap,
     child: GlassCard(
-      child: Stack(
-        children: [
-          Positioned(
-            right: 0,
-            top: 0,
-            child: Text(
-              data.number,
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                color: data.color.withValues(alpha: 0.13),
-                fontWeight: FontWeight.w800,
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CardBackdropGraphic(
+                type: data.graphic,
+                accentColor: data.color,
               ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: data.color.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
-                ),
-                child: Icon(data.icon, color: data.color),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Text(
+                      data.number,
+                      style: Theme.of(context).textTheme.displayMedium
+                          ?.copyWith(
+                            color: data.color.withValues(alpha: 0.16),
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: data.color.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.smallRadius,
+                          ),
+                        ),
+                        child: Icon(data.icon, color: data.color, size: 19),
+                      ),
+                      const Spacer(),
+                      Text(
+                        data.title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        data.description,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const Spacer(),
-              Text(data.title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                data.description,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AppColors.secondaryAccent,
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -793,12 +1182,7 @@ class _SemesterSection extends StatelessWidget {
           AppSpacing.lg,
           AppSpacing.lg,
         ),
-        child: SectionHeader(
-          eyebrow: 'Browse subjects',
-          title: 'Pick your semester',
-          subtitle: 'Find class notes and resources by course.',
-          onViewAll: onViewAll,
-        ),
+        child: SectionHeader(title: 'Pick your semester', onViewAll: onViewAll),
       ),
       if (semesters.isEmpty)
         const Padding(
@@ -807,7 +1191,7 @@ class _SemesterSection extends StatelessWidget {
         )
       else
         SizedBox(
-          height: 220,
+          height: 148,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -816,7 +1200,7 @@ class _SemesterSection extends StatelessWidget {
             itemBuilder: (context, index) => FadeSlideIn(
               index: index,
               child: SizedBox(
-                width: 235,
+                width: 156,
                 child: SemesterCard(
                   semester: semesters[index],
                   onTap: () => onSelect(semesters[index]),
@@ -889,17 +1273,17 @@ class _CommunitySectionState extends State<_CommunitySection> {
   static const _reviews = [
     _ReviewQuote(
       quote: 'The past papers made revision feel much more manageable.',
-      name: 'Sample learner',
+      name: 'NUML CS Student',
       initials: 'AS',
     ),
     _ReviewQuote(
       quote: 'I found clear notes for a course I was struggling with.',
-      name: 'Sample classmate',
+      name: 'NUML SE Classmate',
       initials: 'AC',
     ),
     _ReviewQuote(
-      quote: 'Sharing resources makes the whole class stronger.',
-      name: 'Sample student',
+      quote: 'Sharing resources makes the whole NUML batch stronger.',
+      name: 'NUML IT Student',
       initials: 'AL',
     ),
   ];
@@ -937,20 +1321,16 @@ class _CommunitySectionState extends State<_CommunitySection> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.xxl),
+    padding: const EdgeInsets.only(top: AppSpacing.xl),
     child: Column(
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: SectionHeader(
-            eyebrow: 'Example student feedback',
-            title: 'A community that shares',
-            subtitle: 'Illustrative quotes, not published reviews.',
-          ),
+          child: SectionHeader(title: 'A community that shares'),
         ),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: 172,
+          height: 136,
           child: PageView.builder(
             controller: _controller,
             itemCount: _reviews.length,
@@ -1052,13 +1432,13 @@ class _DashboardFooter extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(
       AppSpacing.lg,
-      AppSpacing.xxl,
+      AppSpacing.xl,
       AppSpacing.lg,
-      AppSpacing.xxl,
+      AppSpacing.lg,
     ),
     child: Column(
       children: [
-        const Divider(color: AppColors.border),
+        Divider(color: Theme.of(context).colorScheme.outlineVariant),
         const SizedBox(height: AppSpacing.lg),
         const NoteNestLogo(size: 42, showWordmark: true, showTagline: false),
         const SizedBox(height: AppSpacing.xs),

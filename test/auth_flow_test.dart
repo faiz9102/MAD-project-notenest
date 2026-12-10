@@ -82,31 +82,16 @@ void main() {
       find.byType(TextFormField).at(1),
       'amina@numl.edu.pk',
     );
-    await tester.enterText(find.byType(TextFormField).at(2), 'NUML-123');
 
-    final departmentField = find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(departmentField);
-    await tester.tap(departmentField);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Computer Science').last);
-    await tester.pumpAndSettle();
-
-    final semesterField = find.byType(DropdownButtonFormField<int>);
-    await tester.ensureVisible(semesterField);
-    await tester.tap(semesterField);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Semester 3').last);
-    await tester.pumpAndSettle();
-
-    final campusField = find.byType(DropdownButtonFormField<String>).last;
+    final campusField = find.byType(DropdownButtonFormField<String>).first;
     await tester.ensureVisible(campusField);
     await tester.tap(campusField);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Islamabad').last);
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextFormField).at(2), 'study1234');
     await tester.enterText(find.byType(TextFormField).at(3), 'study1234');
-    await tester.enterText(find.byType(TextFormField).at(4), 'study1234');
     await tester.ensureVisible(find.text('Create account').last);
     await tester.tap(find.text('Create account').last);
     await tester.pump();

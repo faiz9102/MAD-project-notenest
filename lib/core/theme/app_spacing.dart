@@ -20,6 +20,11 @@ abstract final class AppSpacing {
   static const double avatarRadius = 16;
   static const double profileAvatarRadius = 36;
   static const double compactWidthBreakpoint = 380;
+  static const double wideWidthBreakpoint = 900;
+  static const double maxContentWidth = 1100;
+  static const double heroOverlap = 24;
+  static const double navBarHeight = 76;
+  static const double floatingNavBottomPadding = 112;
   static const double borderWidth = 1;
   static const double focusBorderWidth = 1.5;
 

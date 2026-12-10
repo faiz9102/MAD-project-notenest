@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "NoteNest (Chrome - Persistent Profile)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "-d",
+        "chrome",
+        "--web-port",
+        "5000",
+        "--web-browser-flag",
+        "--user-data-dir=C:/flutter_chrome_profile"
+      ]
+    },
+    {
+      "name": "NoteNest (Default Device)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart"
+    }
+  ]
+}

@@ -1,24 +1,178 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../data/models/notification_model.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/note_repository.dart';
 import '../../logic/auth/auth_cubit.dart';
 import '../../logic/auth/auth_state.dart';
+import '../../logic/notifications/notifications_cubit.dart';
 import '../../logic/saved/saved_bloc.dart';
 import '../../logic/saved/saved_state.dart';
 import '../../logic/theme/theme_cubit.dart';
-import '../widgets/common/backdrop_image.dart';
+import '../widgets/common/app_back_button.dart';
+import '../widgets/common/app_snackbar.dart';
+import '../widgets/common/content_sheet.dart';
+import '../widgets/common/hero_section.dart';
+import '../widgets/common/user_avatar.dart';
 import '../widgets/numl_logo.dart';
 import 'auth/login_screen.dart';
+import 'my_uploads_screen.dart';
+import 'upload_note_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, this.onOpenSavedTab});
 
   final VoidCallback? onOpenSavedTab;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final ImagePicker _imagePicker = ImagePicker();
+  bool _isUpdatingPhoto = false;
+  int _uploadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUploadCount();
+  }
+
+  Future<void> _loadUploadCount() async {
+    final authState = context.read<AuthCubit>().state;
+    if (authState is! Authenticated) {
+      if (mounted) setState(() => _uploadCount = 0);
+      return;
+    }
+    final uploads = await context.read<NoteRepository>().getUserUploads(
+      authState.user.id,
+    );
+    if (mounted) setState(() => _uploadCount = uploads.length);
+  }
+
+  Future<void> _showPhotoOptions(UserModel user) async {
+    final hasPhoto = user.avatarBytes != null && user.avatarBytes!.isNotEmpty;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetCtx) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(sheetCtx).colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(AppSpacing.chipRadius),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.of(sheetCtx).pop('camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.of(sheetCtx).pop('gallery'),
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: Theme.of(sheetCtx).colorScheme.error,
+                ),
+                title: Text(
+                  'Remove photo',
+                  style: TextStyle(color: Theme.of(sheetCtx).colorScheme.error),
+                ),
+                onTap: () => Navigator.of(sheetCtx).pop('remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == null || !mounted) return;
+    if (choice == 'remove') {
+      await _updateAvatar(user: user, clearAvatar: true);
+      return;
+    }
+
+    final source = choice == 'camera'
+        ? ImageSource.camera
+        : ImageSource.gallery;
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 800,
+        imageQuality: 80,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > AppConstants.maxAvatarSizeBytes) {
+        AppSnackBar.error(
+          context,
+          'Photo must be smaller than 3 MB.',
+          aboveBottomNav: false,
+        );
+        return;
+      }
+      await _updateAvatar(user: user, bytes: bytes, path: picked.path);
+    } catch (_) {
+      if (!mounted) return;
+      AppSnackBar.error(
+        context,
+        'Could not load photo. Check camera or gallery permissions.',
+        aboveBottomNav: false,
+      );
+    }
+  }
+
+  Future<void> _updateAvatar({
+    required UserModel user,
+    dynamic bytes,
+    String? path,
+    bool clearAvatar = false,
+  }) async {
+    setState(() => _isUpdatingPhoto = true);
+    try {
+      await context.read<AuthCubit>().updateProfile(
+        fullName: user.fullName,
+        rollNumber: user.rollNumber,
+        department: user.department,
+        semester: user.semester,
+        campus: user.campus,
+        avatarBytes: bytes,
+        avatarPath: path,
+        clearAvatar: clearAvatar,
+      );
+      if (!mounted) return;
+      AppSnackBar.success(
+        context,
+        clearAvatar ? 'Profile photo removed' : 'Profile photo updated',
+        aboveBottomNav: false,
+      );
+    } finally {
+      if (mounted) setState(() => _isUpdatingPhoto = false);
+    }
+  }
 
   Future<void> _signOut(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -32,6 +186,9 @@ class ProfileScreen extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Log out'),
           ),
@@ -41,6 +198,11 @@ class ProfileScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     await context.read<AuthCubit>().logout();
     if (!context.mounted) return;
+    AppSnackBar.info(
+      context,
+      'You have been logged out',
+      aboveBottomNav: false,
+    );
     Navigator.of(context).pushAndRemoveUntil<void>(
       MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
       (_) => false,
@@ -48,9 +210,10 @@ class ProfileScreen extends StatelessWidget {
   }
 
   void _openLogin(BuildContext context) {
-    Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-      (_) => false,
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const LoginScreen(allowBack: true),
+      ),
     );
   }
 
@@ -64,123 +227,171 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(child: _ProfileHero(user: user)),
-          SliverPadding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            sliver: SliverList.list(
-              children: [
-                if (isGuest) _GuestPrompt(onSignIn: () => _openLogin(context)),
-                _StatsCard(),
-                const SizedBox(height: AppSpacing.lg),
-                if (user != null) ...[
-                  _ProfileDetails(user: user),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-                _AppearanceCard(),
-                const SizedBox(height: AppSpacing.lg),
-                Text('Account & support', style: theme.textTheme.titleMedium),
-                const SizedBox(height: AppSpacing.sm),
-                Card(
+          SliverToBoxAdapter(
+            child: _ProfileHero(
+              user: user,
+              isUpdatingPhoto: _isUpdatingPhoto,
+              onAvatarTap: user != null ? () => _showPhotoOptions(user) : null,
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: ContentSheet(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: AppSpacing.maxContentWidth,
+                  ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (user != null)
-                        _ActionTile(
-                          icon: Icons.edit_outlined,
-                          title: 'Edit profile',
-                          onTap: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (_) => _EditProfileSheet(user: user),
-                          ),
-                        ),
-                      if (user != null) const Divider(height: 1, indent: 56),
-                      if (user != null)
-                        _ActionTile(
-                          icon: Icons.lock_outline,
-                          title: 'Change password',
-                          onTap: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (_) => const _ChangePasswordSheet(),
-                          ),
-                        ),
-                      if (user != null) const Divider(height: 1, indent: 56),
-                      _ActionTile(
-                        icon: Icons.bookmark_border_rounded,
-                        title: 'Saved notes',
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          onOpenSavedTab?.call();
-                        },
+                      if (isGuest) ...[
+                        _GuestPrompt(onSignIn: () => _openLogin(context)),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      _StatsCard(uploadCount: _uploadCount),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (user != null) ...[
+                        _ProfileDetails(user: user),
+                        const SizedBox(height: AppSpacing.lg),
+                      ],
+                      const _AppearanceCard(),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        'Account & support',
+                        style: theme.textTheme.titleMedium,
                       ),
-                      const Divider(height: 1, indent: 56),
-                      _ActionTile(
-                        icon: Icons.info_outline_rounded,
-                        title: 'About NoteNest',
-                        onTap: () => showAboutDialog(
-                          context: context,
-                          applicationName: AppConstants.appName,
-                          applicationVersion: '1.0.0',
-                          applicationIcon: const NumlLogo(size: 40),
-                          children: const [
-                            Text(
-                              'A NUML student-powered space for sharing study resources.',
+                      const SizedBox(height: AppSpacing.sm),
+                      Card(
+                        child: Column(
+                          children: [
+                            if (user != null) ...[
+                              _ActionTile(
+                                icon: Icons.cloud_upload_outlined,
+                                title: 'My uploads',
+                                onTap: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const MyUploadsScreen(),
+                                    ),
+                                  );
+                                  if (mounted) _loadUploadCount();
+                                },
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              _ActionTile(
+                                icon: Icons.add_circle_outline_rounded,
+                                title: 'Upload a note',
+                                onTap: () async {
+                                  final uploaded = await UploadNoteScreen.open(
+                                    context,
+                                  );
+                                  if (uploaded == true && mounted) {
+                                    _loadUploadCount();
+                                  }
+                                },
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              _ActionTile(
+                                icon: Icons.edit_outlined,
+                                title: 'Edit profile',
+                                onTap: () => showModalBottomSheet<void>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  useSafeArea: true,
+                                  builder: (_) => _EditProfileSheet(user: user),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                              _ActionTile(
+                                icon: Icons.lock_outline,
+                                title: 'Change password',
+                                onTap: () => showModalBottomSheet<void>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  useSafeArea: true,
+                                  builder: (_) => const _ChangePasswordSheet(),
+                                ),
+                              ),
+                              const Divider(height: 1, indent: 56),
+                            ],
+                            _ActionTile(
+                              icon: Icons.bookmark_border_rounded,
+                              title: 'Saved notes',
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                widget.onOpenSavedTab?.call();
+                              },
                             ),
-                            SizedBox(height: AppSpacing.sm),
-                            Text(
-                              'Made for the students of the National University of Modern Languages.',
+                            const Divider(height: 1, indent: 56),
+                            _ActionTile(
+                              icon: Icons.info_outline_rounded,
+                              title: 'About NoteNest',
+                              onTap: () => showAboutDialog(
+                                context: context,
+                                applicationName: AppConstants.appName,
+                                applicationVersion: '1.0.0',
+                                applicationIcon: const NumlLogo(size: 40),
+                                children: const [
+                                  Text(
+                                    'A NUML student-powered space for sharing study resources.',
+                                  ),
+                                  SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Made for the students of the National University of Modern Languages.',
+                                  ),
+                                ],
+                              ),
                             ),
+                            const Divider(height: 1, indent: 56),
+                            _ActionTile(
+                              icon: Icons.help_outline_rounded,
+                              title: 'Help & FAQ',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const HelpSupportScreen(),
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 1, indent: 56),
+                            _ActionTile(
+                              icon: Icons.privacy_tip_outlined,
+                              title: 'Privacy',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PrivacyScreen(),
+                                ),
+                              ),
+                            ),
+                            if (user != null) ...[
+                              const Divider(height: 1, indent: 56),
+                              _ActionTile(
+                                icon: Icons.logout_rounded,
+                                title: 'Log out',
+                                onTap: () => _signOut(context),
+                                destructive: true,
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      const Divider(height: 1, indent: 56),
-                      _ActionTile(
-                        icon: Icons.help_outline_rounded,
-                        title: 'Help & FAQ',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const _InfoPage(
-                              title: 'Help & FAQ',
-                              sections: _helpSections,
-                            ),
-                          ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        'Made for the students of the National University of Modern Languages.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      const Divider(height: 1, indent: 56),
-                      _ActionTile(
-                        icon: Icons.privacy_tip_outlined,
-                        title: 'Privacy',
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const _InfoPage(
-                              title: 'Privacy',
-                              sections: _privacySections,
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (user != null) const Divider(height: 1, indent: 56),
-                      if (user != null)
-                        _ActionTile(
-                          icon: Icons.logout_rounded,
-                          title: 'Log out',
-                          onTap: () => _signOut(context),
-                          destructive: true,
-                        ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                Text(
-                  'Made for the students of the National University of Modern Languages.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -190,43 +401,73 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _ProfileHero extends StatelessWidget {
-  const _ProfileHero({required this.user});
+  const _ProfileHero({
+    required this.user,
+    required this.isUpdatingPhoto,
+    this.onAvatarTap,
+  });
 
   final UserModel? user;
+  final bool isUpdatingPhoto;
+  final VoidCallback? onAvatarTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 224,
-    child: BackdropImage(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return HeroSection(
       assetPath: 'assets/images/profile_bg.jpg',
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
+      scrimOpacity: 0.22,
+      overlay: AppColors.heroOverlayBright,
+      imageAlignment: const Alignment(0.85, 0.0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.xxl + AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const AppBackButton(onDarkHero: true),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Profile',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: AppSpacing.profileAvatarRadius,
-                backgroundColor: AppColors.surfaceElevated,
-                child: Text(
-                  _initials(user?.fullName ?? 'Guest'),
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(color: AppColors.textPrimary),
+              Tooltip(
+                message: user != null ? 'Change profile photo' : 'Guest avatar',
+                child: UserAvatar(
+                  user: user,
+                  radius: AppSpacing.profileAvatarRadius,
+                  showCameraBadge: user != null,
+                  isLoading: isUpdatingPhoto,
+                  onTap: onAvatarTap,
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       user?.fullName ?? 'Guest profile',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(color: AppColors.textPrimary),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                     if (user != null) ...[
                       const SizedBox(height: AppSpacing.xxs),
@@ -234,33 +475,30 @@ class _ProfileHero extends StatelessWidget {
                         user!.email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: AppColors.textSecondary),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
                         '${user!.department} · Semester ${user!.semester} · ${user!.campus}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: AppColors.textSecondary),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ],
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              const NumlLogo(size: 44),
+              const NumlLogo(size: 64),
             ],
           ),
-        ),
+        ],
       ),
-    ),
-  );
-
-  String _initials(String name) {
-    final words = name.trim().split(RegExp(r'\s+'));
-    return words.take(2).map((word) => word[0].toUpperCase()).join();
+    );
   }
 }
 
@@ -285,7 +523,9 @@ class _GuestPrompt extends StatelessWidget {
 }
 
 class _StatsCard extends StatelessWidget {
-  const _StatsCard();
+  const _StatsCard({required this.uploadCount});
+
+  final int uploadCount;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -295,8 +535,13 @@ class _StatsCard extends StatelessWidget {
         builder: (context, state) {
           final savedCount = state is SavedLoaded ? state.notes.length : 0;
           return Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              _ProfileStat(label: 'Uploads', value: '$uploadCount'),
+              Container(
+                width: 1,
+                height: 36,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
               _ProfileStat(label: 'Saved resources', value: '$savedCount'),
             ],
           );
@@ -380,8 +625,20 @@ class _AppearanceCard extends StatelessWidget {
                   ),
                 ],
                 selected: {themeMode},
-                onSelectionChanged: (selection) =>
-                    context.read<ThemeCubit>().setThemeMode(selection.single),
+                onSelectionChanged: (selection) {
+                  final next = selection.single;
+                  context.read<ThemeCubit>().setThemeMode(next);
+                  final label = switch (next) {
+                    ThemeMode.system => 'System',
+                    ThemeMode.light => 'Light',
+                    ThemeMode.dark => 'Dark',
+                  };
+                  AppSnackBar.info(
+                    context,
+                    'Appearance set to $label',
+                    aboveBottomNav: false,
+                  );
+                },
               ),
             ),
           ],
@@ -479,14 +736,29 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    await context.read<AuthCubit>().updateProfile(
+    final updated = await context.read<AuthCubit>().updateProfile(
       fullName: _nameController.text,
       rollNumber: _rollController.text,
       department: _department,
       semester: _semester,
       campus: _campus,
     );
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    if (updated != null) {
+      await context.read<NotificationsCubit>().addNotification(
+        userId: updated.id,
+        title: 'Profile updated',
+        body: 'Your NUML student details have been saved.',
+        type: AppNotificationType.profile,
+      );
+      if (!mounted) return;
+      AppSnackBar.success(
+        context,
+        'Profile updated successfully',
+        aboveBottomNav: false,
+      );
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -504,7 +776,19 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Edit profile', style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                AppBackButton(
+                  onDarkHero: false,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  'Edit profile',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
             TextFormField(
               controller: _nameController,
@@ -579,13 +863,27 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         currentPassword: _currentController.text,
         newPassword: _newController.text,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      final authState = context.read<AuthCubit>().state;
+      if (authState is Authenticated) {
+        await context.read<NotificationsCubit>().addNotification(
+          userId: authState.user.id,
+          title: 'Password changed',
+          body: 'Your NoteNest account password was updated.',
+          type: AppNotificationType.password,
+        );
+      }
+      if (!mounted) return;
+      AppSnackBar.success(
+        context,
+        'Password updated successfully',
+        aboveBottomNav: false,
+      );
+      Navigator.of(context).pop();
     } on AuthException catch (error) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.message)));
+      AppSnackBar.error(context, error.message, aboveBottomNav: false);
     }
   }
 
@@ -597,59 +895,76 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
       AppSpacing.lg,
       AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
     ),
-    child: Form(
-      key: _formKey,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Change password',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          TextFormField(
-            controller: _currentController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'Current password'),
-            validator: (value) => value == null || value.isEmpty
-                ? 'Enter your current password'
-                : null,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextFormField(
-            controller: _newController,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
-            validator: (value) =>
-                value == null ||
-                    value.length < 8 ||
-                    !RegExp('[A-Za-z]').hasMatch(value) ||
-                    !RegExp('[0-9]').hasMatch(value)
-                ? 'Use 8+ characters with a letter and number'
-                : null,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextFormField(
-            controller: _confirmController,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Confirm new password',
+    child: SingleChildScrollView(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppBackButton(
+                  onDarkHero: false,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  'Change password',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ],
             ),
-            validator: (value) =>
-                value != _newController.text ? 'Passwords do not match' : null,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _isSaving ? null : _save,
-              child: _isSaving
-                  ? const CircularProgressIndicator()
-                  : const Text('Update password'),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _currentController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Current password'),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter your current password'
+                  : null,
             ),
-          ),
-        ],
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _newController,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'New password'),
+              validator: (value) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.length < 8 ||
+                    !RegExp('[A-Za-z]').hasMatch(trimmed) ||
+                    !RegExp('[0-9]').hasMatch(trimmed)) {
+                  return 'Use 8+ characters with a letter and number';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextFormField(
+              controller: _confirmController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Confirm new password',
+              ),
+              validator: (value) => value?.trim() != _newController.text.trim()
+                  ? 'Passwords do not match'
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _isSaving ? null : _save,
+                child: _isSaving
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Update password'),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -724,6 +1039,10 @@ const _helpSections = [
     'Students with an email address ending in @numl.edu.pk can register.',
   ),
   (
+    'How do I upload notes?',
+    'Tap Upload Notes on the home screen or open My Uploads from your profile menu.',
+  ),
+  (
     'How do I save a note?',
     'Open a note and use the bookmark action to add it to Saved.',
   ),
@@ -733,7 +1052,7 @@ const _helpSections = [
   ),
   (
     'Can I change my profile details?',
-    'Open Profile and choose Edit profile to update your student details.',
+    'Open Profile and choose Edit profile to update your student details or profile photo.',
   ),
   (
     'How do I change the app appearance?',
@@ -747,10 +1066,30 @@ const _privacySections = [
     'Your account details are stored on this device. Your password is stored as a salted hash, not as plain text.',
   ),
   (
+    'Uploaded files & photos',
+    'Notes you upload and your profile photo are stored locally in Hive on this device and work offline.',
+  ),
+  (
     'Account access',
     'Logging out clears the active session on this device. It does not erase your account or saved notes.',
   ),
 ];
+
+class HelpSupportScreen extends StatelessWidget {
+  const HelpSupportScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const _InfoPage(title: 'Help & Support', sections: _helpSections);
+}
+
+class PrivacyScreen extends StatelessWidget {
+  const PrivacyScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const _InfoPage(title: 'Privacy', sections: _privacySections);
+}
 
 class _InfoPage extends StatelessWidget {
   const _InfoPage({required this.title, required this.sections});
@@ -760,23 +1099,68 @@ class _InfoPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
-    body: ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        for (final (question, answer) in sections)
-          Card(
-            child: ExpansionTile(
-              title: Text(question),
-              childrenPadding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              children: [Text(answer)],
+    body: CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: HeroSection(
+            assetPath: 'assets/images/section_bg_2.jpg',
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xxl + AppSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                const AppBackButton(onDarkHero: true),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(color: AppColors.textPrimary),
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+        SliverToBoxAdapter(
+          child: ContentSheet(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: Column(
+                  children: [
+                    for (final (question, answer) in sections) ...[
+                      Card(
+                        child: ExpansionTile(
+                          title: Text(question),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            0,
+                            AppSpacing.md,
+                            AppSpacing.md,
+                          ),
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(answer),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     ),
   );

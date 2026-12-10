@@ -149,7 +149,7 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
         height: 72,
-        backgroundColor: surface,
+        backgroundColor: Colors.transparent,
         indicatorColor: isDark
             ? const Color(0xFF32271E)
             : const Color(0xFFF4E4D8),
@@ -175,13 +175,18 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 6,
         backgroundColor: isDark
-            ? AppColors.surfaceElevated
-            : AppColors.lightTextPrimary,
-        contentTextStyle: textTheme.bodyMedium,
+            ? AppColors.snackbarDarkBg
+            : AppColors.snackbarLightBg,
+        contentTextStyle: textTheme.bodyMedium?.copyWith(
+          color: isDark ? AppColors.white : AppColors.lightTextPrimary,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: AppColors.primaryAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
-          side: BorderSide(color: colors.outlineVariant),
+          side: BorderSide.none,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

@@ -18,10 +18,7 @@ class SavedLoading extends SavedState {
 }
 
 class SavedLoaded extends SavedState {
-  const SavedLoaded({
-    required this.notes,
-    required this.savedIds,
-  });
+  const SavedLoaded({required this.notes, required this.savedIds});
 
   final List<NoteModel> notes;
   final Set<String> savedIds;

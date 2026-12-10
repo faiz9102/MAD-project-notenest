@@ -83,7 +83,9 @@ void main() {
       build: () => DirectoryBloc(noteRepository: repository),
       act: (bloc) async {
         final semesters = await repository.getSemesters();
-        final courses = await repository.getCoursesBySemester(semesters.first.id);
+        final courses = await repository.getCoursesBySemester(
+          semesters.first.id,
+        );
         bloc.add(SelectCourse(courses.first));
         await Future<void>.delayed(const Duration(milliseconds: 150));
         bloc.add(const FilterByFileType(NoteFileType.pdf));
@@ -119,8 +121,9 @@ void main() {
       act: (bloc) async {
         bloc.add(const LoadDirectoryHome());
         await Future<void>.delayed(const Duration(milliseconds: 300));
-        final courses =
-            await repository.getCoursesBySemester(bloc.state.semesters.first.id);
+        final courses = await repository.getCoursesBySemester(
+          bloc.state.semesters.first.id,
+        );
         bloc.add(SelectCourse(courses.first));
         await Future<void>.delayed(const Duration(milliseconds: 150));
         bloc.add(const FilterByCategory(NoteCategory.pastPaper));
@@ -130,13 +133,15 @@ void main() {
         expect(bloc.state.activeCategoryFilter, NoteCategory.pastPaper);
         expect(bloc.state.filteredNotes, isNotEmpty);
         expect(
-          bloc.state.filteredNotes
-              .every((n) => n.category == NoteCategory.pastPaper),
+          bloc.state.filteredNotes.every(
+            (n) => n.category == NoteCategory.pastPaper,
+          ),
           isTrue,
         );
         expect(
-          bloc.state.filteredRecentNotes
-              .every((n) => n.category == NoteCategory.pastPaper),
+          bloc.state.filteredRecentNotes.every(
+            (n) => n.category == NoteCategory.pastPaper,
+          ),
           isTrue,
         );
       },

@@ -6,8 +6,8 @@ import 'saved_state.dart';
 
 class SavedBloc extends Bloc<SavedEvent, SavedState> {
   SavedBloc({required NoteRepository noteRepository})
-      : _repository = noteRepository,
-        super(const SavedInitial()) {
+    : _repository = noteRepository,
+      super(const SavedInitial()) {
     on<LoadSavedNotes>(_onLoadSavedNotes);
     on<ToggleSaveNote>(_onToggleSaveNote);
     on<RemoveSavedNote>(_onRemoveSavedNote);
@@ -22,12 +22,7 @@ class SavedBloc extends Bloc<SavedEvent, SavedState> {
     emit(const SavedLoading());
     try {
       final notes = await _repository.getSavedNotes();
-      emit(
-        SavedLoaded(
-          notes: notes,
-          savedIds: notes.map((n) => n.id).toSet(),
-        ),
-      );
+      emit(SavedLoaded(notes: notes, savedIds: notes.map((n) => n.id).toSet()));
     } catch (e) {
       emit(SavedError('Failed to load saved notes: $e'));
     }
@@ -44,12 +39,7 @@ class SavedBloc extends Bloc<SavedEvent, SavedState> {
         await _repository.saveNote(event.note);
       }
       final notes = await _repository.getSavedNotes();
-      emit(
-        SavedLoaded(
-          notes: notes,
-          savedIds: notes.map((n) => n.id).toSet(),
-        ),
-      );
+      emit(SavedLoaded(notes: notes, savedIds: notes.map((n) => n.id).toSet()));
     } catch (e) {
       emit(SavedError('Failed to update saved notes: $e'));
     }
@@ -62,12 +52,7 @@ class SavedBloc extends Bloc<SavedEvent, SavedState> {
     try {
       await _repository.removeSavedNote(event.noteId);
       final notes = await _repository.getSavedNotes();
-      emit(
-        SavedLoaded(
-          notes: notes,
-          savedIds: notes.map((n) => n.id).toSet(),
-        ),
-      );
+      emit(SavedLoaded(notes: notes, savedIds: notes.map((n) => n.id).toSet()));
     } catch (e) {
       emit(SavedError('Failed to remove saved note: $e'));
     }
